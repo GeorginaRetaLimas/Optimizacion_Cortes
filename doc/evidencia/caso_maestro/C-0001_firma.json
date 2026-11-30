@@ -1,0 +1,84 @@
+{
+ "hojas": [
+  {
+   "hoja": "H001",
+   "lote": "MQ-MA-240",
+   "secuencia": 1,
+   "piezas": [
+    [
+     "OP-102",
+     "Pieza",
+     7.0,
+     7.0,
+     100.0,
+     120.0,
+     false
+    ],
+    [
+     "OP-102",
+     "Pieza",
+     109.0,
+     7.0,
+     100.0,
+     120.0,
+     false
+    ]
+   ],
+   "retazos": []
+  },
+  {
+   "hoja": "H002",
+   "lote": "MQ-BL-240",
+   "secuencia": 2,
+   "piezas": [
+    [
+     "OP-101",
+     "Panel",
+     7.0,
+     7.0,
+     110.0,
+     70.0,
+     false
+    ],
+    [
+     "OP-101",
+     "Panel",
+     119.0,
+     7.0,
+     110.0,
+     70.0,
+     false
+    ],
+    [
+     "OP-103",
+     "Pieza",
+     7.0,
+     79.0,
+     150.0,
+     60.0,
+     false
+    ]
+   ],
+   "retazos": [
+    [
+     159.0,
+     79.0,
+     74.0,
+     74.0
+    ]
+   ]
+  }
+ ],
+ "metricas": {
+  "total_hojas": 2,
+  "area_material": 76800.0,
+  "area_piezas": 48400.0,
+  "area_retazos": 5476.0,
+  "area_merma": 22924.0,
+  "aprovechamiento": 63.020833333333336,
+  "merma_neta": 29.848958333333332,
+  "pct_retazos": 7.130208333333334,
+  "ordenes_cubiertas": 3,
+  "adherencia_cola": 100.0
+ }
+}

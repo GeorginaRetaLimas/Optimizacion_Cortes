@@ -1,0 +1,3 @@
+codigo,ancho,alto,espesor,color,textura,veta_direccional,cantidad,costo_unitario
+MQ-BL-240,240,160,1,Blanco,Liso,no,2,10
+MQ-MA-240,240,160,1,Madera,Veta,si,1,15

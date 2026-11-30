@@ -4,10 +4,21 @@ Convenciones (ver doc/DECISIONES.md):
 - Unidades en milímetros. Origen en la esquina inferior izquierda de la hoja.
 - Eje X = ancho (W) de la hoja. Si la textura es direccional, la veta corre
   paralela al eje X. Una pieza sin rotar coloca su ancho (W) sobre el eje X.
-- Refilado r: banda perimetral que se descarta. Área útil = [r, W-r] x [r, H-r].
-- Kerf k (RN-03): se modela "inflando" cada pieza a (w+k, h+k) dentro de una
-  caja útil de (W-2r+k) x (H-2r+k). Así entre dos piezas queda siempre un
-  espacio >= k, y ninguna pieza invade el refilado (que se valida >= k).
+- Refilado r: banda perimetral que se descarta en cada lado.
+- Kerf k (RN-03): se modela "inflando" cada pieza a (w+k, h+k).
+- Separación respecto al borde de refilado (RN-03), parámetro
+  `separacion_refilado`:
+    * "adicional" (lectura literal de la ERS, valor por defecto): entre la línea
+      de refilado y cualquier pieza o retazo queda al menos k. El área donde se
+      colocan piezas es [r+k, W-r-k] x [r+k, H-r-k].
+    * "incluida" (interpretación anterior): el kerf del corte de refilado cae
+      dentro de la banda r, por lo que se exige r >= k y las piezas pueden tocar
+      la línea de refilado. Área de colocación = [r, W-r] x [r, H-r].
+  En ambos casos `edge` es la distancia del borde físico de la hoja al primer
+  punto donde puede empezar una pieza, y la caja inflada mide
+  (W-2*edge+k) x (H-2*edge+k).
+- Veta (RN-02): la restricción se evalúa POR HOJA. En una hoja con veta
+  direccional ninguna pieza se gira; en una hoja lisa del mismo material sí.
 """
 from __future__ import annotations
 
@@ -35,6 +46,7 @@ class SheetUnit:
     h: float
     is_offcut: bool = False
     cost: float = 0.0
+    directional: bool = False  # veta direccional de ESTA hoja (RN-02)
 
 
 @dataclass
@@ -85,7 +97,16 @@ class PackParams:
     offcut_min_long: float = 300.0
     offcut_min_short: float = 150.0
     guillotine: bool = True
-    allow_rotation: bool = True  # False si la textura es direccional (RN-02)
+    allow_rotation: bool = True  # False desactiva toda rotación (además de la veta por hoja)
+    trim_kerf: bool = True  # True = "adicional": kerf extra respecto a la línea de refilado
+
+    @property
+    def edge(self) -> float:
+        """Distancia del borde físico al inicio del área de colocación."""
+        return self.trim + (self.kerf if self.trim_kerf else 0.0)
+
+    def can_rotate(self, unit: "SheetUnit") -> bool:
+        return self.allow_rotation and not unit.directional
 
 
 # --------------------------------------------------------------------------
@@ -196,20 +217,20 @@ def _prune(rects):
 class _OpenSheet:
     def __init__(self, unit: SheetUnit, p: PackParams):
         self.unit = unit
-        W = unit.w - 2 * p.trim + p.kerf
-        H = unit.h - 2 * p.trim + p.kerf
+        W = unit.w - 2 * p.edge + p.kerf
+        H = unit.h - 2 * p.edge + p.kerf
         self.bin = _GuillotineBin(W, H) if p.guillotine else _MaxRectsBin(W, H)
         self.layout = SheetLayout(unit)
 
 
 def usable_fits(unit: SheetUnit, w: float, h: float, p: PackParams) -> bool:
-    return (w + p.kerf <= unit.w - 2 * p.trim + p.kerf + EPS
-            and h + p.kerf <= unit.h - 2 * p.trim + p.kerf + EPS)
+    return (w + p.kerf <= unit.w - 2 * p.edge + p.kerf + EPS
+            and h + p.kerf <= unit.h - 2 * p.edge + p.kerf + EPS)
 
 
-def _orientations(piece: Piece, rot_gene: bool, p: PackParams):
+def _orientations(piece: Piece, rot_gene: bool, allow: bool):
     base = [(piece.w, piece.h, False)]
-    if not p.allow_rotation or abs(piece.w - piece.h) < EPS:
+    if not allow or abs(piece.w - piece.h) < EPS:
         return base
     rot = (piece.h, piece.w, True)
     return [rot, base[0]] if rot_gene else [base[0], rot]
@@ -217,7 +238,7 @@ def _orientations(piece: Piece, rot_gene: bool, p: PackParams):
 
 def _try_place(sheet: _OpenSheet, piece: Piece, rot_gene: bool, p: PackParams) -> bool:
     k = p.kerf
-    for w, h, rotated in _orientations(piece, rot_gene, p):
+    for w, h, rotated in _orientations(piece, rot_gene, p.can_rotate(sheet.unit)):
         found = sheet.bin.find(w + k, h + k)
         if found is None:
             continue
@@ -228,18 +249,30 @@ def _try_place(sheet: _OpenSheet, piece: Piece, rot_gene: bool, p: PackParams) -
             x, y = found
             sheet.bin.place(x, y, w + k, h + k)
         sheet.layout.placements.append(
-            Placement(piece.idx, x + p.trim, y + p.trim, w, h, rotated))
+            Placement(piece.idx, x + p.edge, y + p.edge, w, h, rotated))
         return True
     return False
 
 
-def order_stock(units: list[SheetUnit]) -> list[SheetUnit]:
-    """Política de apertura de hojas (RF-03): primero retazos (de menor a
-    mayor área), después hojas nuevas de mayor a menor área (empate: menor
-    costo)."""
+SHEET_POLICIES = ("mayor_area", "menor_area")
+
+
+def order_stock(units: list[SheetUnit], policy: str = "mayor_area") -> list[SheetUnit]:
+    """Orden en que el decodificador intenta abrir hojas (RF-03).
+
+    Siempre primero los retazos, del más pequeño al más grande (se abre el
+    retazo más pequeño que aloje la pieza). Después las hojas nuevas:
+    - "mayor_area": de mayor a menor área (empate: menor costo).
+    - "menor_area": de menor a mayor área (se abre la hoja más pequeña que
+      aloje la pieza; empate: menor costo).
+    El decodificador abre la PRIMERA hoja de esta lista donde cabe la pieza.
+    """
+    if policy not in SHEET_POLICIES:
+        raise ValueError(f"Política de hoja desconocida: {policy}")
     offcuts = sorted((u for u in units if u.is_offcut), key=lambda u: (u.w * u.h, u.uid))
+    sign = -1 if policy == "mayor_area" else 1
     sheets = sorted((u for u in units if not u.is_offcut),
-                    key=lambda u: (-(u.w * u.h), u.cost, u.uid))
+                    key=lambda u: (sign * (u.w * u.h), u.cost, u.uid))
     return offcuts + sheets
 
 
@@ -260,7 +293,7 @@ def decode(chromosome, pieces: list[Piece], stock: list[SheetUnit], p: PackParam
         placed = False
         for j, unit in enumerate(remaining):
             fits = usable_fits(unit, piece.w, piece.h, p) or (
-                p.allow_rotation and usable_fits(unit, piece.h, piece.w, p))
+                p.can_rotate(unit) and usable_fits(unit, piece.h, piece.w, p))
             if not fits:
                 continue
             sheet = _OpenSheet(unit, p)
@@ -300,7 +333,7 @@ def extract_offcuts(sheet: _OpenSheet, p: PackParams) -> list[Rect]:
         for fx, fy, fw, fh in free:
             rw, rh = fw - k, fh - k
             if rw > EPS and rh > EPS and _qualifies(rw, rh, p):
-                out.append(Rect(fx + p.trim, fy + p.trim, rw, rh))
+                out.append(Rect(fx + p.edge, fy + p.edge, rw, rh))
         return out
     # Anidamiento libre: los rectángulos libres se traslapan; se extraen de
     # forma voraz el mayor que califique, se marca como ocupado y se repite.
@@ -312,6 +345,6 @@ def extract_offcuts(sheet: _OpenSheet, p: PackParams) -> list[Rect]:
         if not cands:
             break
         fx, fy, fw, fh = max(cands, key=lambda r: r[2] * r[3])
-        out.append(Rect(fx + p.trim, fy + p.trim, fw - k, fh - k))
+        out.append(Rect(fx + p.edge, fy + p.edge, fw - k, fh - k))
         b.place(fx, fy, fw, fh)
     return out

@@ -1,0 +1,42 @@
+b) Falta de stock, pieza que no cabe, material incorrecto y entrada inválida
+  [OK] OP-201 (Rojo, sin lotes) queda pendiente sin material -> Sin inventario del material
+  [OK] OP-202 (300x200 > hoja 240x160) no se coloca -> Inventario insuficiente o piezas que no caben
+  [OK] OP-203 (espesor 2 mm, RN-01) no usa hojas de 1 mm -> Sin inventario del material
+  [OK] El plan se marca parcial, no como éxito -> Plan parcial: 3 orden(es) quedan pendientes por falta de material; se cortarán 5 de 8 piezas.
+  [OK] Archivo inválido: 422 y errores por fila/campo -> [(2, 'cantidad'), (3, 'ancho_final'), (4, 'tipo_persiana'), (5, 'prioridad')]
+  [OK] Nada del archivo inválido se cargó (atomicidad) -> 6 órdenes en cola
+  [OK] Lote con NaN y cantidad 1.5: 400 sin truncar -> ['el valor debe ser finito (no se aceptan NaN ni infinito)', 'debe ser un número entero (recibido 1.5); no se redondea']
+  [OK] Solo órdenes sin material: 'sin solución' y porcentajes N/A -> {'estado_solucion': 'sin_solucion', 'aprovechamiento': None, 'merma_neta': None, 'adherencia_cola': None}
+  [OK] No se puede confirmar ni exportar un plan vacío -> 422 / 409
+c) La veta impide el giro; una hoja sin veta permite el giro necesario
+  [OK] Madera (veta): la pieza no se gira y queda pendiente -> Inventario insuficiente o piezas que no caben
+  [OK] Blanco (sin veta): se coloca girada ⟳90° -> {'alto': 100.0, 'alto_pieza': 100.0, 'ancho': 200.0, 'ancho_pieza': 200.0, 'cliente': 'Escenario', 'componente': 'Lama', 'orden': 'OP-302', 'orden_id': 5, 'pieza_id': 5, 'rotada': True, 'tipo': 'Manual', 'veta': 'alto', 'x': 7.0, 'y': 7.0}
+d) Kerf, refilado, ausencia de solapes, límites y retazo mínimo
+  [OK] Separación mínima entre elementos >= kerf (2 mm) -> 2 mm
+  [OK] Distancia mínima al borde >= refilado + kerf (7 mm) -> 7 mm
+  [OK] Con L_min = 80: todo retazo mide >= 80 x 40 (el de 74 x 74 ya no califica) -> [(42.0, 84.0)]
+  [OK] Las áreas siguen cuadrando: A_material = A_piezas + A_retazos + A_merma -> 76800 = 48400 + 3528 + 24872
+e) Cambiar la cola: nuevo plan y métricas globales coherentes
+  [OK] Cola inicial (urgente primero) -> ['OP-102', 'OP-101', 'OP-103']
+  [OK] La simulación anterior queda obsoleta -> obsoleta
+  [OK] Ahora se corta primero la hoja Blanca (contiene OP-103) -> ['MQ-BL-240', 'MQ-MA-240']
+  [OK] Áreas globales iguales (mismas piezas y hojas) y adherencia recalculada -> {'aprovechamiento': 63.020833333333336, 'merma_neta': 29.848958333333332, 'adherencia_cola': 100.0, 'adherencia_estricta': 100.0}
+f) Cambio durante el cálculo, plan obsoleto y doble confirmación
+  [OK] Edición del lote mientras optimiza: 409 y no se guarda el plan -> Los datos de entrada (inventario, cola, piezas o parámetros) cambiaron mientras se calculaba; el plan no se guardó. Vuelva a pulsar Optimizar.
+  [OK] Cambio después de simular: confirmar devuelve 409 -> La corrida está obsoleta; vuelva a optimizar con los datos actuales
+  [OK] Doble confirmación: la segunda se rechaza -> (200, 409)
+g) Confirmar: descuenta inventario, pendientes parciales, alta y reutilización de retazos
+  [OK] Se descontaron 1 hoja Blanca y 1 de Madera -> {'MQ-BL-240': 1, 'MQ-MA-240': 0, 'RZ-C-0001-001': 1}
+  [OK] La segunda corrida usa el retazo RZ-C-0001-001 (74 x 74 mm) -> ('RZ-C-0001-001', 74.0, 74.0)
+  [OK] Orden parcial: se cortan 2 de 4 y quedan 2 pendientes en la cola -> 2 pendientes
+h) OX/PMX, elitismo y criterios de parada (el tiempo de 200/50 se mide con scripts/medir_rendimiento.py)
+  [OK] OX: hijo sin repetir ni perder piezas -> ((6, True), (0, True), (2, False), (3, False), (4, False), (5, False), (7, True), (1, True))
+  [OK] PMX: hijo sin repetir ni perder piezas -> ((1, True), (7, True), (2, False), (3, False), (4, False), (5, False), (0, True), (6, True))
+  [OK] OX: parada por G_max; la mejor aptitud nunca empeora (elitismo) -> ('G_max alcanzado', 3)
+  [OK] PMX: parada por Estancamiento; la mejor aptitud nunca empeora (elitismo) -> ('Estancamiento', 2)
+i) PNG y ZIP: resolución, DPI y número de planos
+  [OK] H001: >= 1920x1080 y 150-300 DPI -> ((3300, 2550), (299.9994, 299.9994))
+  [OK] H002: >= 1920x1080 y 150-300 DPI -> ((3300, 2550), (299.9994, 299.9994))
+  [OK] ZIP con un PNG por hoja -> ['C-0001_H001_MQ-MA-240.png', 'C-0001_H002_MQ-BL-240.png']
+
+32 de 32 comprobaciones correctas.

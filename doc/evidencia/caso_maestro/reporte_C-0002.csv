@@ -1,0 +1,3 @@
+﻿hoja,lote,es_retazo,ancho_mm,alto_mm,A_material_mm2,A_colocacion_mm2,A_piezas_mm2,A_retazos_mm2,A_merma_mm2,aprovechamiento_pct,retazos_pct,merma_pct,piezas,retazos_generados,comprobacion_mm2
+H001,RZ-C-0001-001,1,74.0,74.0,5476.0,3600.0,2000.0,0,3476.0,36.523009495982464,0.0,63.47699050401753,1,0,0.0
+TOTAL,,,,,5476.0,,2000.0,0,3476.0,36.523009495982464,0.0,63.47699050401753,1,0,

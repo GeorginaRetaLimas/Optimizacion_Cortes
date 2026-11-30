@@ -1,0 +1,6 @@
+numero,cliente,tipo_persiana,ancho_final,alto_final,cantidad,color,textura,espesor,prioridad
+OP-901,Prueba,Manual,100,60,1.5,Blanco,Liso,1,Normal
+OP-902,Prueba,Manual,abc,60,1,Blanco,Liso,1,Normal
+OP-903,Prueba,Persiana inventada,100,60,1,Blanco,Liso,1,Normal
+OP-904,Prueba,Manual,100,60,1,Blanco,Liso,1,Altísima
+OP-905,Prueba,Manual,100,60,1,Blanco,Liso,1,Normal

@@ -14,6 +14,8 @@ import ast
 import math
 import operator
 
+from .validacion import NumeroInvalido, numero
+
 _BIN = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
         ast.Div: operator.truediv, ast.FloorDiv: operator.floordiv, ast.Mod: operator.mod}
 _UN = {ast.UAdd: operator.pos, ast.USub: operator.neg}
@@ -50,16 +52,28 @@ def evaluate(expr: str, variables: dict[str, float]) -> float:
         raise FormulaError(f"Elemento no permitido en '{expr}'")
 
     try:
-        return float(ev(tree))
+        x = float(ev(tree))
     except ZeroDivisionError as e:
         raise FormulaError(f"División entre cero en '{expr}'") from e
+    except (OverflowError, TypeError, ValueError) as e:
+        raise FormulaError(f"No se pudo evaluar '{expr}': {e}") from e
+    if not math.isfinite(x):
+        raise FormulaError(f"La fórmula '{expr}' no da un número finito")
+    return x
 
 
 def explode(tipo: dict, ancho_final: float, alto_final: float, cantidad: int) -> list[dict]:
     """Devuelve las piezas rectangulares que requiere `cantidad` persianas."""
-    vars_ = {"W": float(ancho_final), "H": float(alto_final)}
+    vars_ = {"W": numero(ancho_final, minimo=0, minimo_excluido=True, campo="ancho final"),
+             "H": numero(alto_final, minimo=0, minimo_excluido=True, campo="alto final")}
+    cantidad = numero(cantidad, entero=True, minimo=1, campo="cantidad de persianas")
     for k, v in (tipo.get("holguras") or {}).items():
-        vars_[k] = float(v)
+        if not str(k).isidentifier():
+            raise FormulaError(f"Nombre de holgura inválido: '{k}'")
+        try:
+            vars_[k] = numero(v, campo=f"holgura {k}")
+        except NumeroInvalido as e:
+            raise FormulaError(str(e)) from e
     out = []
     for comp in tipo["componentes"]:
         a = round(evaluate(comp["ancho"], vars_), 1)

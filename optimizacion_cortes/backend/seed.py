@@ -1,15 +1,26 @@
-"""Carga datos de demostración (inventario y cola de órdenes).
+"""Carga datos de ejemplo de tamaño industrial (inventario y cola de órdenes).
 
-Uso:  python seed.py [ruta.db]
-Borra los lotes, órdenes y corridas existentes de esa base de datos.
+ATENCIÓN: BORRA los lotes, órdenes y corridas de la base indicada.
+Para la demostración escolar use demo/preparar_demo.py, que trabaja en una
+base separada (data/demo.db) y nunca toca data/cortes.db.
+
+Uso:  python seed.py RUTA.db --confirmar-borrado
 """
 import os
 import sys
 
 from app import BASE, create_app
 
-DB = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("SPRINTWINDOW_DB",
-                                                          os.path.join(BASE, "data", "cortes.db"))
+args = [a for a in sys.argv[1:] if not a.startswith("--")]
+if "--confirmar-borrado" not in sys.argv or not args:
+    sys.exit("seed.py borra todos los lotes, órdenes y corridas de la base indicada.\n"
+             "Uso: python seed.py RUTA.db --confirmar-borrado\n"
+             "Para la demo escolar use: python ../demo/preparar_demo.py (base separada).")
+DB = args[0]
+if os.path.abspath(DB) == os.path.abspath(os.path.join(BASE, "data", "cortes.db")):
+    print("AVISO: está a punto de borrar la base principal data/cortes.db.")
+    if input("Escriba BORRAR para continuar: ").strip() != "BORRAR":
+        sys.exit("Cancelado; no se borró nada.")
 app = create_app(DB)
 c = app.test_client()
 

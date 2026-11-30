@@ -8,9 +8,8 @@ venv/
 # Base de datos local
 backend/data/
 
-# Frontend
+# Frontend (frontend/dist SÍ se sube: es la interfaz compilada que usa quien no tiene Node.js)
 frontend/node_modules/
-frontend/dist/
 
 # Sistema
 .DS_Store

@@ -29,7 +29,9 @@ function Historial() {
                 <td><span className={`badge ${r.estado === "confirmada" ? "ok" : r.estado === "simulada" ? "warn" : "off"}`}>{r.estado}</span></td>
                 <td className="num">{fmt(r.metricas.total_hojas, 0)}</td><td className="num">{pct(r.metricas.aprovechamiento)}</td>
                 <td className="num">{pct(r.metricas.merma_neta)}</td>
-                <td className="num">{r.metricas.ordenes_cubiertas} / {r.metricas.ordenes_total}</td>
+                <td className="num">{r.metricas.ordenes_cubiertas} / {r.metricas.ordenes_total}
+                  {r.metricas.estado_solucion === "sin_solucion" && <> <span className="badge warn">sin solución</span></>}
+                  {r.metricas.estado_solucion === "parcial" && <> <span className="badge warn">parcial</span></>}</td>
                 <td><button className="btn sm" onClick={() => api.corrida(r.id).then(setSel)}>Ver planos</button></td>
               </tr>))}
             {!runs.length && <tr><td colSpan="8" className="empty">Todavía no hay corridas.</td></tr>}

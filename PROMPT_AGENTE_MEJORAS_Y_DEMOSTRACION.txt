@@ -1,0 +1,160 @@
+Actua como desarrollador y auditor estricto de este proyecto de optimizacion de
+cortes de PVC. El equipo es de CINCO integrantes y necesita mostrar al profesor
+un prototipo fisico cuyos cortes y calculos coincidan con la aplicacion web.
+Trabaja sobre el repositorio existente; implementa y verifica, no te limites a
+recomendar. Comunica con claridad que queda pendiente.
+
+FUENTES Y ALCANCE
+Lee primero doc/proyecto.pdf completo (ERS v1.0), los README, el codigo, pruebas,
+optimizacion_cortes/doc/DECISIONES.md y doc/REVISION_ESTRICTA_ERS.txt.
+El PDF define RN-01..06, RF-01..12, RNF-01..05, algoritmo y KPIs. DECISIONES.md
+es una interpretacion del desarrollador, no aprobacion automatica del cliente.
+La maqueta y la exposicion son un requisito escolar adicional del equipo; no
+inventes que sus dimensiones, materiales o escala vienen del PDF.
+Respeta cambios ajenos. Conserva la base actual y usa una base separada de demo.
+No ejecutes seed.py sobre los datos existentes: es destructivo.
+
+PASO 1. ESTABLECE LA LINEA BASE Y LA TRAZABILIDAD
+Ejecuta las pruebas actuales, registra comandos, entorno y resultados. Reproduce
+los hallazgos de la auditoria; si el codigo ya cambio, actualiza el diagnostico.
+Crea matriz con cada RN, RF, RNF y KPI: exigencia, estado, archivo responsable,
+prueba/evidencia, brecha, prioridad y criterio de aceptacion. Distingue defectos,
+limitaciones de la heuristica, decisiones por validar y evidencia aun no obtenida.
+No declares cumplimiento por existir una pantalla o pasar las pruebas actuales.
+
+PASO 2. CORRIGE PRIMERO INTEGRIDAD Y RESULTADOS ENGANOSOS
+- Con cero hojas/piezas colocadas, informa falta de material o ausencia de
+  solucion; muestra N/A en porcentajes sin denominador, no 0% de desperdicio
+  ni 100% de cumplimiento que sugieran exito. Impide confirmar/exportar vacios.
+- Detecta cambios de inventario, piezas, cola o parametros DURANTE la optimizacion
+  y entre simulacion y confirmacion. Usa versiones/snapshots y transacciones;
+  no basta con comprobar cantidad de hojas. Rechaza planes obsoletos.
+- Recalcula desplazamiento y adherencia sobre la SECUENCIA GLOBAL FINAL de hojas,
+  considerando varios materiales, prioridades, empates, parciales y faltantes.
+  Explica denominador y tratamiento de no completadas; separa cobertura de cola.
+- Rechaza cantidades fraccionarias sin truncarlas, NaN, infinitos y parametros
+  invalidos. Incluye semilla, despiece manual/formulas, formularios, API y archivos.
+  Devuelve errores claros y conserva atomicidad; agrega pruebas de regresion.
+
+PASO 3. REVISA LA FIDELIDAD DEL MOTOR A LA ERS
+Comprueba material, veta por hoja, kerf, refilado, ventana de tolerancia,
+guillotina/libre, retazos y su reutilizacion. Resuelve expresamente el caso de
+hojas con distinta direccionalidad en el mismo material. Aclara la separacion
+exigida en el limite del refilado y valida piezas Y retazos dentro del area util.
+Evalua la politica de abrir siempre la hoja nueva mas grande: compara alternativas
+para inventario heterogeneo usando una referencia independiente y ejemplos pequenos.
+Conserva el AG exigido: genes pieza/rotacion, torneo k=3, elitismo 5%, OX/PMX,
+mutaciones y tres criterios de parada. No prometas optimo global sin demostrarlo.
+Contrasta termino a termino la aptitud implementada con la ecuacion del PDF.
+Documenta normalizaciones, w4 y penalizaciones, unidades y pesos. Poner w4=0 no
+elimina las otras diferencias. Proporciona compatibilidad con ERS o identifica
+la desviacion para validacion; no la declares aprobada por estar documentada.
+Las formulas de persianas son de referencia: deriva y verifica un despiece
+didactico; deja la validacion de formulas reales como tarea de Ingenieria si
+faltan datos. No inventes especificaciones industriales.
+
+PASO 4. HAZ VERIFICABLES LOS NUMEROS EN LA PAGINA
+Muestra o permite consultar por hoja y globalmente: dimensiones, area de material
+consumido, area de piezas, area de retazos recuperables, merma, porcentajes,
+piezas/ordenes cubiertas y pendientes. Usa unidades visibles y valores sin
+redondear para comprobar; redondea solamente la presentacion.
+Con el area bruta de hojas/retazos usados como denominador, verifica:
+  A_material = A_piezas + A_retazos + A_merma
+  aprovechamiento = 100*A_piezas/A_material
+  retazos = 100*A_retazos/A_material
+  merma = 100*A_merma/A_material
+No dupliques el kerf/refilado ni sumes areas de rectangulos superpuestos.
+Explica diferencias entre area bruta/util y entre merma y sobrante recuperable.
+Agrega una comparacion justa con un acomodo manual/baseline independiente que
+use las mismas entradas y reglas. Identifica si es didactico o historico real.
+  reduccion relativa = 100*(merma_base-merma_AG)/merma_base
+Con base cero: N/A. Distingue puntos porcentuales y reduccion relativa.
+No ajustes datos para fabricar la meta de 12-18% ni presentes un ensayo escolar
+como el piloto industrial de dos semanas.
+
+PASO 5. CREA UN CASO MAESTRO REPRODUCIBLE PARA EL PROTOTIPO FISICO
+Escoge un caso pequeno que pueda medirse y calcularse a mano; usa cartulina,
+carton o piezas preparadas, marcas de veta y codigos de hoja/orden/pieza.
+Define dimensiones en mm, cantidades, material, orientacion, kerf, refilado,
+minimos de retazo y prioridades. Elige medidas razonables para las reglas;
+no fuerces kerf cero para aparentar coincidencia. Explica si se simula el kerf.
+Prefiere ingresar las medidas reales de la maqueta. Si usas escala 1:n, escala
+TODAS las longitudes, incluido kerf, refilado y umbrales; areas cambian por n^2.
+Un PNG ajustado a carta no es una plantilla 1:1 solo por tener 300 DPI.
+Calcula el caso independientemente del motor; para un caso muy pequeno usa
+enumeracion o cotas si afirmas que es optimo. Fija parametros/semilla y guarda
+la corrida validada, sus entradas y planos. Si el limite de tiempo introduce
+variaciones, no dependas solo de una semilla para repetir exactamente el acomodo.
+La maqueta debe construirse siguiendo ESE plano congelado y compartir IDs,
+coordenadas, rotaciones y secuencia. Prepara una tabla:
+  elemento | esperado a mano | calculado por web | medido fisicamente |
+  diferencia | tolerancia acordada | resultado
+Define tolerancias numericas, fisicas y de redondeo por separado y justificalas.
+Deja espacios para medidas y fotografias reales: no inventes que se construyo.
+Si el profesor pide ademas una persiana ensamblada, registra su alcance y piezas
+como una tarea adicional por validar; continua con la demostracion de corte.
+
+PASO 6. PREPARA PRUEBAS QUE PUEDAN REPETIRSE FRENTE AL PROFESOR
+Incluye datos CSV/XLSX/JSON, comandos, pasos de interfaz y resultados esperados:
+a) Caso maestro: igualdad calculo independiente-web y futura medicion fisica.
+b) Falta de stock, pieza que no cabe, material incorrecto y entrada invalida.
+c) Veta impide giro; hoja sin veta permite el giro necesario.
+d) Kerf/refilado, ausencia de solapes, limites y retazos minimos.
+e) Cambiar cola: nuevo plan y metricas globales coherentes.
+f) Cambio durante calculo, plan obsoleto y doble confirmacion rechazados.
+g) Confirmar descuenta inventario, conserva pendientes parciales, da de alta
+   retazos y demuestra su reutilizacion en una SEGUNDA corrida.
+h) OX/PMX, elitismo y limites de parada; medir <=30s con 200 piezas y 50 hojas,
+   tambien distribuidas en varios materiales, registrando hardware y alcance.
+i) PNG/ZIP: >=1920x1080 y 150-300 DPI; revisar todos los elementos de RF-12,
+   etiquetas completas, largas/estrechas, muchas piezas, veta, medidas y rotaciones.
+   Inspecciona visualmente y prueba impresion; no pierdas datos al recortar texto.
+j) Comprueba los tres pasos principales de RNF-03, explicando preparacion inicial
+   y contando las interacciones reales; no equipares numeros dibujados con prueba.
+No uses exclusivamente el mismo algoritmo para producir y validar los esperados.
+
+PASO 7. ESCRIBE UN MANUAL PARA ALGUIEN QUE NUNCA VIO EL PROGRAMA
+Entrega un documento claro en espanol, con los nombres reales de los botones:
+- Que problema resuelve, que existe y que falta; glosario y mapa de archivos.
+- Instalacion y arranque desde la raiz del repo, dependencias, URL y como parar.
+  Verifica los comandos en el entorno disponible. Corrige referencias a archivos
+  inexistentes, como requirements-dev.txt si sigue faltando. Incluye alternativa
+  para el sistema operativo del equipo y aclara que frontend/dist debe compilarse
+  despues de modificar React. Separa uso normal de desarrollo.
+- Paso a paso: Inventario, ordenes/despiece, parametros, Optimizar, interpretar,
+  planos, confirmar e historial; explica que hace cada paso y por que se necesita.
+- Datos exactos para demo, calculos desarrollados, resultados esperados,
+  capturas verificadas, mensajes de error y recuperacion.
+- Como preparar/reiniciar SOLO la base de demo y repetir la presentacion sin
+  duplicar pedidos ni borrar los datos originales. Prepara salida de respaldo.
+- Explicacion sencilla del AG y diferencias frente a las decisiones de la ERS.
+- Que afirmar con evidencia y que permanece pendiente de validacion industrial.
+Escribe el manual realmente; no entregues solo su indice.
+
+PASO 8. CREA UN PLAN DE ACCION PARA CINCO INTEGRANTES
+Usa Integrante 1..5 sin inventar nombres. Propone responsables y revisores:
+1) Requisitos, coordinacion, matriz y control de evidencias.
+2) Motor, geometria y calculos independientes con revision cruzada.
+3) API, integridad de datos y automatizacion de pruebas.
+4) Interfaz, metricas, planos y manual de uso.
+5) Maqueta, mediciones, fotografias y logistica de exposicion.
+Incluye tarea, responsable, revisor, dependencia, duracion estimada, entregable,
+criterio de listo y estado. Secuencia: corregir -> congelar caso -> revisar cuentas
+-> preparar/construir maqueta -> medir y contrastar -> ensayo -> presentacion.
+Distribuye un bloque de exposicion a cada integrante, duracion y preguntas
+probables del profesor. Todos deben conocer objetivo, cuentas y limitaciones.
+Como la IA no puede construir la maqueta, deja esas tareas explicitamente
+pendientes con materiales, dimensiones, costos por estimar y criterio de aceptacion.
+No difieras calculos, datos ni protocolo que si puedes preparar ahora.
+
+PASO 9. ENTREGA Y COMPRUEBA
+Entrega cambios probados, matriz actualizada, datos/caso maestro, calculos
+independientes, manual, guion de demostracion y plan de cinco integrantes.
+Guarda la documentacion en doc/ con nombres claros y enlazala desde README.
+Formatos: Markdown para documentacion editable; si generas PDF, renderizalo y
+comprueba legibilidad antes de entregarlo. No crees documentos que solo prometan
+el trabajo. Registra comandos/resultados y evidencias reales de cada comprobacion.
+Separa los requisitos demostrados de: validacion de formulas industriales,
+construccion/medicion fisica, aprobacion humana y piloto de dos semanas.
+Al terminar explica que cambiaste, como se comprobo, como ejecutar la demo y
+que acciones concretas quedan para cada uno de los cinco integrantes.

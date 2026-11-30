@@ -1,0 +1,22 @@
+{
+  "kerf": 2,
+  "refilado": 5,
+  "retazo_min_largo": 60,
+  "retazo_min_ancho": 40,
+  "modo_corte": "guillotina",
+  "separacion_refilado": "adicional",
+  "seleccion_hoja": "ambas",
+  "modo_aptitud": "normalizada",
+  "penalizar_faltantes": true,
+  "w1": 1, "w2": 0.5, "w3": 0.3, "w4": 1,
+  "ventana_tolerancia": 2,
+  "peso_urgente": 3,
+  "poblacion": 30,
+  "generaciones": 60,
+  "estancamiento": 25,
+  "tiempo_max": 20,
+  "cruce": "OX",
+  "prob_cruce": 0.9,
+  "prob_mutacion": 0.3,
+  "semilla": 7
+}

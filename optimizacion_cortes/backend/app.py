@@ -1,9 +1,12 @@
 """API web del Sistema de Optimización de Corte (SprintWindow).
 
-Ejecutar:  python app.py   (sirve la API en /api y el frontend compilado en /)
+Ejecutar:  python app.py [--db ruta.db] [--port 5000]
+           (sirve la API en /api y el frontend compilado en /)
 """
 from __future__ import annotations
 
+import argparse
+import csv
 import io
 import json
 import os
@@ -17,7 +20,8 @@ from cortes import db
 from cortes.despiece import FormulaError, explode, validate_tipo
 from cortes.importer import ImportFormatError, read_table, template, validate_lots, validate_orders
 from cortes.optimizer import OptimizationError, optimize
-from cortes.render import order_styles, render_sheet, render_zip
+from cortes.render import TemplateError, order_styles, render_sheet, render_template_1to1, render_zip
+from cortes.validacion import NumeroInvalido, booleano, numero
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 DIST = os.path.join(BASE, "..", "frontend", "dist")
@@ -30,6 +34,23 @@ PARAM_RULES = {  # RF-09: validación de parámetros (tipo, mínimo, máximo)
     "poblacion": (int, 4, 1000), "generaciones": (int, 1, 100000), "estancamiento": (int, 1, 100000),
     "tiempo_max": (float, 1, 600), "prob_cruce": (float, 0, 1), "prob_mutacion": (float, 0, 1),
 }
+PARAM_CHOICES = {  # parámetros de opción fija
+    "modo_corte": ("guillotina", "libre"),
+    "cruce": ("OX", "PMX"),
+    "seleccion_hoja": ("ambas", "mayor_area", "menor_area"),
+    "modo_aptitud": ("normalizada", "ers"),
+    "separacion_refilado": ("adicional", "incluida"),
+}
+SEED_MAX = 2**32 - 1
+
+
+class _Stale(Exception):
+    """El plan ya no corresponde a los datos actuales."""
+
+
+def _floor1(v: float) -> float:
+    import math
+    return math.floor(v * 10 + 1e-9) / 10
 
 
 def create_app(db_path: str | None = None) -> Flask:
@@ -75,7 +96,11 @@ def create_app(db_path: str | None = None) -> Flask:
     def _lot_from_body(b: dict, es_retazo: bool):
         row = {k: b.get(k, "") for k in ("codigo", "ancho", "alto", "espesor", "color", "textura",
                                          "cantidad", "costo_unitario")}
-        row["veta_direccional"] = "si" if b.get("veta_direccional") in (True, 1, "1", "si", "sí", "true") else "no"
+        v = b.get("veta_direccional")
+        try:
+            row["veta_direccional"] = "no" if v in (None, "") else ("si" if booleano(v) else "no")
+        except NumeroInvalido:
+            row["veta_direccional"] = str(v)  # validate_lots reporta el error
         valid, errors = validate_lots([row])
         if errors:
             return None, errors
@@ -198,10 +223,16 @@ def create_app(db_path: str | None = None) -> Flask:
     @admin
     def guardar_tipo(nombre):
         t = body()
+        if not isinstance(t, dict):
+            return err("Formato inválido")
         t["nombre"] = nombre
         try:
+            hol = t.get("holguras") or {}
+            if not isinstance(hol, dict):
+                raise FormulaError("holguras debe ser un objeto {nombre: valor}")
+            t["holguras"] = {k: numero(v, campo=f"holgura {k}") for k, v in hol.items()}
             validate_tipo(t)
-        except FormulaError as e:
+        except (FormulaError, NumeroInvalido, TypeError, KeyError, AttributeError) as e:
             return err(str(e))
         with lock, db.tx(con):
             db.save_tipo(con, t)
@@ -225,9 +256,11 @@ def create_app(db_path: str | None = None) -> Flask:
                     tipo = db.get_tipo(con, b.get("tipo_persiana", ""))
                 if not tipo:
                     return err("Tipo de persiana no registrado")
-            return jsonify(explode(tipo, float(b["ancho_final"]), float(b["alto_final"]),
-                                   int(b.get("cantidad", 1))))
-        except (FormulaError, KeyError, ValueError, TypeError) as e:
+            w = numero(b.get("ancho_final"), minimo=0, minimo_excluido=True, campo="ancho_final")
+            h = numero(b.get("alto_final"), minimo=0, minimo_excluido=True, campo="alto_final")
+            n = numero(b.get("cantidad", 1), entero=True, minimo=1, campo="cantidad")
+            return jsonify(explode(tipo, w, h, n))
+        except (FormulaError, KeyError, ValueError, TypeError, AttributeError) as e:
             return err(f"No se pudo calcular el despiece: {e}")
 
     # --------------------------------------- RF-04 / RF-05: cola de órdenes
@@ -250,21 +283,28 @@ def create_app(db_path: str | None = None) -> Flask:
             if manual:
                 if b.get("piezas"):
                     piezas = []
+                    if not isinstance(b["piezas"], list):
+                        raise ValueError("piezas debe ser una lista")
                     for i, p in enumerate(b["piezas"], start=1):
-                        a, h, n = float(p["ancho"]), float(p["alto"]), int(p["cantidad"])
-                        if a <= 0 or h <= 0 or n <= 0:
-                            raise ValueError(f"pieza {i}: medidas y cantidad deben ser positivas")
+                        if not isinstance(p, dict):
+                            raise ValueError(f"pieza {i}: formato inválido")
+                        a = numero(p.get("ancho"), minimo=0, minimo_excluido=True, campo=f"pieza {i} ancho")
+                        h = numero(p.get("alto"), minimo=0, minimo_excluido=True, campo=f"pieza {i} alto")
+                        n = numero(p.get("cantidad"), entero=True, minimo=1, campo=f"pieza {i} cantidad")
                         veta = p.get("veta", "ancho")
                         if veta not in ("ancho", "alto"):
                             raise ValueError(f"pieza {i}: veta debe ser 'ancho' o 'alto'")
                         piezas.append({"componente": p.get("componente") or f"Pieza {i}",
                                        "ancho": a, "alto": h, "cantidad": n, "veta": veta})
                 else:
+                    veta = b.get("veta") or "ancho"
+                    if veta not in ("ancho", "alto"):
+                        raise ValueError("veta debe ser 'ancho' o 'alto'")
                     piezas = [{"componente": "Pieza", "ancho": o["ancho_final"], "alto": o["alto_final"],
-                               "cantidad": o["cantidad"], "veta": b.get("veta", "ancho")}]
+                               "cantidad": o["cantidad"], "veta": veta}]
             else:
                 piezas = explode(tipos[o["tipo_persiana"]], o["ancho_final"], o["alto_final"], o["cantidad"])
-        except (FormulaError, ValueError, KeyError, TypeError) as e:
+        except (FormulaError, ValueError, KeyError, TypeError, AttributeError) as e:
             return None, None, [{"fila": 0, "campo": "piezas", "mensaje": str(e)}]
         return o, piezas, []
 
@@ -289,6 +329,15 @@ def create_app(db_path: str | None = None) -> Flask:
                         (oid, p["componente"], p["ancho"], p["alto"], p["cantidad"], p.get("veta", "ancho")))
         db.normalize_positions(con)
         return oid
+
+    def _same_geometry(old, new) -> bool:
+        def num(v):
+            try:
+                return float(v)
+            except (TypeError, ValueError):
+                return v
+        return (old["tipo_persiana"] == new["tipo_persiana"]
+                and all(num(old[k]) == num(new[k]) for k in ("ancho_final", "alto_final", "cantidad")))
 
     @app.get("/api/ordenes")
     def ordenes():
@@ -332,6 +381,13 @@ def create_app(db_path: str | None = None) -> Flask:
             o, piezas, errors = _build_order(merged)
             if errors:
                 return err("Datos inválidos", errores=errors)
+            # RF-06: si no cambió el tipo ni las medidas, se conservan las piezas
+            # guardadas al capturar la orden. Así un cambio posterior en las
+            # reglas de despiece no altera en silencio órdenes ya registradas.
+            if merged["tipo_persiana"] != "Manual" and _same_geometry(old, o):
+                with lock:
+                    piezas = db.rows(con.execute("SELECT componente, ancho, alto, cantidad, veta"
+                                                 " FROM piezas WHERE orden_id=? ORDER BY id", (oid,)))
             with lock:
                 dup = con.execute("SELECT 1 FROM ordenes WHERE numero=? AND id<>?", (o["numero"], oid)).fetchone()
                 if dup:
@@ -366,7 +422,8 @@ def create_app(db_path: str | None = None) -> Flask:
         ids = body().get("ids")
         with lock:
             current = {r[0] for r in con.execute("SELECT id FROM ordenes WHERE estado='pendiente'")}
-            if not isinstance(ids, list) or set(ids) != current or len(ids) != len(current):
+            if (not isinstance(ids, list) or any(isinstance(i, bool) or not isinstance(i, int) for i in ids)
+                    or set(ids) != current or len(ids) != len(current)):
                 return err("La lista debe contener exactamente las órdenes pendientes")
             with db.tx(con):
                 for pos, oid in enumerate(ids):
@@ -419,36 +476,30 @@ def create_app(db_path: str | None = None) -> Flask:
     def guardar_parametros():
         b = body()
         clean, errors = {}, []
+        if not isinstance(b, dict):
+            return err("Formato inválido")
         for k, v in b.items():
-            if k in PARAM_RULES:
-                typ, lo, hi = PARAM_RULES[k]
-                try:
-                    x = typ(float(v)) if typ is int else float(v)
-                    if typ is int and float(v) != int(float(v)):
-                        raise ValueError
-                except (TypeError, ValueError):
-                    errors.append(f"{k}: valor inválido")
-                    continue
-                if not lo <= x <= hi:
-                    errors.append(f"{k}: debe estar entre {lo} y {hi}")
-                    continue
-                clean[k] = x
-            elif k == "modo_corte":
-                if v not in ("guillotina", "libre"):
-                    errors.append("modo_corte: use 'guillotina' o 'libre'")
-                else:
+            try:
+                if k in PARAM_RULES:
+                    typ, lo, hi = PARAM_RULES[k]
+                    clean[k] = numero(v, entero=typ is int, minimo=lo, maximo=hi, campo=k)
+                    if typ is float:
+                        clean[k] = float(clean[k])
+                elif k in PARAM_CHOICES:
+                    if v not in PARAM_CHOICES[k]:
+                        raise NumeroInvalido(f"{k}: use {' o '.join(PARAM_CHOICES[k])}")
                     clean[k] = v
-            elif k == "cruce":
-                if v not in ("OX", "PMX"):
-                    errors.append("cruce: use 'OX' o 'PMX'")
-                else:
-                    clean[k] = v
-            elif k == "semilla":
-                clean[k] = None if v in (None, "") else int(v)
+                elif k == "penalizar_faltantes":
+                    clean[k] = booleano(v, campo=k)
+                elif k == "semilla":
+                    clean[k] = None if v in (None, "") else numero(v, entero=True, minimo=0, maximo=SEED_MAX,
+                                                                  campo="semilla")
+            except NumeroInvalido as e:
+                errors.append(str(e))
         with lock:
             merged = {**db.get_params(con), **clean}
-            if merged["refilado"] < merged["kerf"]:
-                errors.append("refilado: debe ser mayor o igual al kerf (RN-03)")
+            if merged.get("separacion_refilado") == "incluida" and merged["refilado"] < merged["kerf"]:
+                errors.append("refilado: con separación 'incluida' debe ser mayor o igual al kerf (RN-03)")
             if errors:
                 return err("Parámetros inválidos", errores=errors)
             with db.tx(con):
@@ -464,31 +515,57 @@ def create_app(db_path: str | None = None) -> Flask:
         r = con.execute("SELECT * FROM corridas WHERE id=?", (rid,)).fetchone()
         if not r:
             return None
-        return {"id": r["id"], "etiqueta": _run_label(r["id"]), "creado": r["creado"], "estado": r["estado"],
-                "parametros": json.loads(r["parametros"]), **json.loads(r["resultado"])}
+        out = {"id": r["id"], "etiqueta": _run_label(r["id"]), "creado": r["creado"], "estado": r["estado"],
+               "parametros": json.loads(r["parametros"]), **json.loads(r["resultado"])}
+        out["huella"] = r["huella"]
+        out["revision"] = r["revision"]
+        return out
+
+    def _exportable(run):
+        """Una corrida sin hojas no produce planos (no se exporta un ZIP vacío)."""
+        if not run["hojas"]:
+            return err("La corrida no tiene hojas: no hay solución material que exportar", 409)
+        return None
+
+    STALE_MSG = ("Los datos de entrada (inventario, cola, piezas o parámetros) cambiaron mientras se "
+                 "calculaba; el plan no se guardó. Vuelva a pulsar Optimizar.")
 
     @app.post("/api/corridas")
     def optimizar():
         b = body()
+        tmax = None
+        if isinstance(b, dict) and b.get("tiempo_max") not in (None, ""):
+            try:
+                tmax = numero(b["tiempo_max"], minimo=1, maximo=600, campo="tiempo_max")
+            except NumeroInvalido as e:
+                return err(str(e))
         if not opt_lock.acquire(blocking=False):
             return err("Ya hay una optimización en curso", 409)
         try:
+            # 1) Se toma una foto (snapshot) de las entradas y su revisión. El
+            #    bloqueo se libera durante el cálculo para no congelar la interfaz.
             with lock:
-                params = db.get_params(con)
-                lots = db.rows(con.execute("SELECT * FROM lotes WHERE cantidad > 0"))
-                orders = [o for o in db.get_orders(con) if o["piezas_pendientes"] > 0]
-            if b.get("tiempo_max"):
-                params["tiempo_max"] = max(1.0, min(float(b["tiempo_max"]), float(params["tiempo_max"])))
+                params, lots, orders = db.optimizer_inputs(con)
+                rev = db.revision(con)
+                huella = db.fingerprint(params, lots, orders)
             if not orders:
                 return err("No hay órdenes pendientes en la cola")
+            run_params = dict(params)
+            if tmax is not None:
+                run_params["tiempo_max"] = max(1.0, min(float(tmax), float(params["tiempo_max"])))
             try:
-                result = optimize(lots, orders, params)
+                result = optimize(lots, orders, run_params)
             except OptimizationError as e:
                 return err(str(e), 422)
+            # 2) Antes de guardar se verifica que nada cambió durante el cálculo.
             with lock, db.tx(con):
-                db.obsolete_runs(con)
-                cur = con.execute("INSERT INTO corridas(parametros, resultado) VALUES (?, ?)",
-                                  (json.dumps(params), json.dumps(result)))
+                p2, l2, o2 = db.optimizer_inputs(con)
+                if db.revision(con) != rev or db.fingerprint(p2, l2, o2) != huella:
+                    return err(STALE_MSG, 409, codigo="datos_cambiaron")
+                con.execute("UPDATE corridas SET estado='obsoleta' WHERE estado='simulada'")
+                cur = con.execute("INSERT INTO corridas(parametros, resultado, revision, huella)"
+                                  " VALUES (?, ?, ?, ?)",
+                                  (json.dumps(run_params), json.dumps(result, allow_nan=False), rev, huella))
                 rid = cur.lastrowid
             with lock:
                 return jsonify(_run(rid)), 201
@@ -522,7 +599,8 @@ def create_app(db_path: str | None = None) -> Flask:
     @app.get("/api/corridas/<int:rid>/hojas/<hoja>.png")
     def plano(rid, hoja):
         thumb = request.args.get("miniatura") == "1"
-        key = (rid, hoja, thumb)
+        escala = request.args.get("plantilla") == "1"  # plantilla 1:1 para maqueta
+        key = (rid, hoja, thumb, escala)
         if key not in png_cache:
             with lock:
                 run = _run(rid)
@@ -532,6 +610,11 @@ def create_app(db_path: str | None = None) -> Flask:
             if not sheet:
                 abort(404)
             png = render_sheet(run["etiqueta"], sheet, len(run["hojas"]), _styles(run))
+            if escala:
+                try:
+                    png = render_template_1to1(run["etiqueta"], sheet, _styles(run))
+                except TemplateError as e:
+                    return err(str(e), 422)
             if thumb:
                 im = Image.open(io.BytesIO(png))
                 im.thumbnail((1100, 1100))
@@ -541,9 +624,10 @@ def create_app(db_path: str | None = None) -> Flask:
             if len(png_cache) > 400:
                 png_cache.clear()
             png_cache[key] = png
-        dl = request.args.get("descargar") == "1"
+        dl = request.args.get("descargar") == "1" or escala
+        suf = "_plantilla_1a1" if escala else ""
         return send_file(io.BytesIO(png_cache[key]), mimetype="image/png", as_attachment=dl,
-                         download_name=f"{_run_label(rid)}_{hoja}.png")
+                         download_name=f"{_run_label(rid)}_{hoja}{suf}.png")
 
     @app.get("/api/corridas/<int:rid>/planos.zip")
     def planos_zip(rid):
@@ -551,54 +635,115 @@ def create_app(db_path: str | None = None) -> Flask:
             run = _run(rid)
         if not run:
             abort(404)
+        bad = _exportable(run)
+        if bad:
+            return bad
         data = render_zip(run["etiqueta"], run["hojas"], _styles(run))
         return send_file(io.BytesIO(data), mimetype="application/zip", as_attachment=True,
                          download_name=f"planos_{run['etiqueta']}.zip")
 
+    @app.get("/api/corridas/<int:rid>/reporte.csv")
+    def reporte(rid):
+        """Cuentas verificables: áreas por hoja y globales en mm², sin redondear."""
+        with lock:
+            run = _run(rid)
+        if not run:
+            abort(404)
+        buf = io.StringIO()
+        w = csv.writer(buf)
+        w.writerow(["hoja", "lote", "es_retazo", "ancho_mm", "alto_mm", "A_material_mm2", "A_colocacion_mm2",
+                    "A_piezas_mm2", "A_retazos_mm2", "A_merma_mm2", "aprovechamiento_pct", "retazos_pct",
+                    "merma_pct", "piezas", "retazos_generados", "comprobacion_mm2"])
+        for s in run["hojas"]:
+            w.writerow([s["hoja_id"], s["codigo"], int(s["es_retazo"]), repr(s["ancho"]), repr(s["alto"]),
+                        repr(s["area"]), repr(s.get("area_colocacion", "")), repr(s["area_piezas"]),
+                        repr(s["area_retazos"]), repr(s["area_merma"]), repr(s["aprovechamiento"]),
+                        repr(s["pct_retazos"]), repr(s["merma"]), len(s["piezas"]), len(s["retazos"]),
+                        repr(s["area"] - s["area_piezas"] - s["area_retazos"] - s["area_merma"])])
+        m = run["metricas"]
+        hs = run["hojas"]
+        tot = {"area_material": sum(s["area"] for s in hs), "area_piezas": sum(s["area_piezas"] for s in hs),
+               "area_retazos": sum(s["area_retazos"] for s in hs), "area_merma": sum(s["area_merma"] for s in hs)}
+        w.writerow(["TOTAL", "", "", "", "", repr(tot["area_material"]), "", repr(tot["area_piezas"]),
+                    repr(tot["area_retazos"]), repr(tot["area_merma"]), repr(m.get("aprovechamiento")),
+                    repr(m.get("pct_retazos")), repr(m.get("merma_neta")),
+                    sum(len(s["piezas"]) for s in run["hojas"]), m.get("retazos_generados"), ""])
+        data = ("\ufeff" + buf.getvalue()).encode("utf-8")
+        return send_file(io.BytesIO(data), mimetype="text/csv", as_attachment=True,
+                         download_name=f"reporte_{run['etiqueta']}.csv")
+
     @app.post("/api/corridas/<int:rid>/confirmar")
     def confirmar(rid):
         """Confirma la orden de corte: descuenta inventario, da de alta los
-        retazos recuperables (RN-06 -> RF-03) y registra las piezas cortadas."""
+        retazos recuperables (RN-06 -> RF-03) y registra las piezas cortadas.
+
+        Todo ocurre en UNA transacción con bloqueo de escritura. Se rechaza si:
+        la corrida no está simulada (incluye doble confirmación), no tiene hojas,
+        la revisión de datos cambió o la huella de las entradas actuales no es la
+        misma con la que se calculó el plan."""
         with lock:
-            run = _run(rid)
-            if not run:
-                return err("Corrida no encontrada", 404)
-            if run["estado"] != "simulada":
-                return err(f"La corrida está {run['estado']}; vuelva a optimizar con los datos actuales", 409)
-            used: dict[int, int] = {}
-            cut: dict[int, int] = {}
-            for s in run["hojas"]:
-                used[s["lote_id"]] = used.get(s["lote_id"], 0) + 1
-                for p in s["piezas"]:
-                    cut[p["pieza_id"]] = cut.get(p["pieza_id"], 0) + 1
-            for lid, n in used.items():
-                r = con.execute("SELECT codigo, cantidad FROM lotes WHERE id=?", (lid,)).fetchone()
-                if not r or r["cantidad"] < n:
-                    return err("El inventario cambió desde la simulación; vuelva a optimizar", 409)
-            with db.tx(con):
-                for lid, n in used.items():
-                    con.execute("UPDATE lotes SET cantidad = cantidad - ? WHERE id=?", (n, lid))
-                    con.execute("DELETE FROM lotes WHERE id=? AND es_retazo=1 AND cantidad=0", (lid,))
-                k = 0
-                for s in run["hojas"]:
-                    for r in s["retazos"]:
-                        k += 1
-                        costo = (s["costo_unitario"] * (r["ancho"] * r["alto"]) / s["area"]
-                                 if s["costo_unitario"] else None)
-                        con.execute(
-                            "INSERT INTO lotes(codigo, ancho, alto, espesor, color, textura, veta_direccional,"
-                            " cantidad, costo_unitario, es_retazo, origen) VALUES (?,?,?,?,?,?,?,1,?,1,?)",
-                            (f"RZ-{run['etiqueta']}-{k:03d}", round(r["ancho"], 1), round(r["alto"], 1),
-                             s["espesor"], s["color"], s["textura"], int(s["veta_direccional"]),
-                             round(costo, 2) if costo else None,
-                             f"{run['etiqueta']} {s['hoja_id']}"))
-                for pid, n in cut.items():
-                    con.execute("UPDATE piezas SET cortadas = MIN(cantidad, cortadas + ?) WHERE id=?", (n, pid))
-                con.execute("""UPDATE ordenes SET estado='cortada' WHERE estado='pendiente' AND NOT EXISTS
-                               (SELECT 1 FROM piezas p WHERE p.orden_id = ordenes.id AND p.cortadas < p.cantidad)""")
-                db.normalize_positions(con)
-                con.execute("UPDATE corridas SET estado='confirmada' WHERE id=?", (rid,))
-                db.obsolete_runs(con)
+            try:
+                with db.tx_immediate(con):
+                    run = _run(rid)
+                    if not run:
+                        return err("Corrida no encontrada", 404)
+                    if run["estado"] != "simulada":
+                        return err(f"La corrida está {run['estado']}; vuelva a optimizar con los datos actuales",
+                                   409)
+                    if not run["hojas"] or not any(s["piezas"] for s in run["hojas"]):
+                        return err("La corrida no coloca ninguna pieza: no hay nada que confirmar. "
+                                   "Revise el inventario del material requerido.", 422)
+                    params, lots, orders = db.optimizer_inputs(con)
+                    if (run.get("huella") is None or db.revision(con) != run.get("revision")
+                            or db.fingerprint(params, lots, orders) != run["huella"]):
+                        raise _Stale()
+                    used: dict[int, int] = {}
+                    cut: dict[int, int] = {}
+                    for s in run["hojas"]:
+                        used[s["lote_id"]] = used.get(s["lote_id"], 0) + 1
+                        for p in s["piezas"]:
+                            cut[p["pieza_id"]] = cut.get(p["pieza_id"], 0) + 1
+                    for lid, n in used.items():
+                        r = con.execute("SELECT cantidad FROM lotes WHERE id=?", (lid,)).fetchone()
+                        if not r or r["cantidad"] < n:
+                            raise _Stale()
+                    for pid, n in cut.items():
+                        r = con.execute("SELECT cantidad - cortadas FROM piezas WHERE id=?", (pid,)).fetchone()
+                        if not r or r[0] < n:
+                            raise _Stale()
+                    for lid, n in used.items():
+                        con.execute("UPDATE lotes SET cantidad = cantidad - ? WHERE id=?", (n, lid))
+                        con.execute("DELETE FROM lotes WHERE id=? AND es_retazo=1 AND cantidad=0", (lid,))
+                    k = 0
+                    for s in run["hojas"]:
+                        for r in s["retazos"]:
+                            k += 1
+                            costo = (s["costo_unitario"] * (r["ancho"] * r["alto"]) / s["area"]
+                                     if s["costo_unitario"] else None)
+                            # Se redondea HACIA ABAJO a 0.1 mm: el retazo registrado nunca
+                            # es mayor que el sobrante físico.
+                            con.execute(
+                                "INSERT INTO lotes(codigo, ancho, alto, espesor, color, textura, veta_direccional,"
+                                " cantidad, costo_unitario, es_retazo, origen) VALUES (?,?,?,?,?,?,?,1,?,1,?)",
+                                (f"RZ-{run['etiqueta']}-{k:03d}", _floor1(r["ancho"]), _floor1(r["alto"]),
+                                 s["espesor"], s["color"], s["textura"], int(s["veta_direccional"]),
+                                 round(costo, 2) if costo else None,
+                                 f"{run['etiqueta']} {s['hoja_id']}"))
+                    for pid, n in cut.items():
+                        con.execute("UPDATE piezas SET cortadas = cortadas + ? WHERE id=?", (n, pid))
+                    con.execute("""UPDATE ordenes SET estado='cortada' WHERE estado='pendiente' AND NOT EXISTS
+                                   (SELECT 1 FROM piezas p WHERE p.orden_id = ordenes.id AND p.cortadas < p.cantidad)""")
+                    db.normalize_positions(con)
+                    cur = con.execute("UPDATE corridas SET estado='confirmada' WHERE id=? AND estado='simulada'",
+                                      (rid,))
+                    if cur.rowcount != 1:
+                        raise _Stale()
+                    db.obsolete_runs(con)
+            except _Stale:
+                with db.tx(con):
+                    con.execute("UPDATE corridas SET estado='obsoleta' WHERE id=? AND estado='simulada'", (rid,))
+                return err("El inventario, la cola o los parámetros cambiaron desde la simulación; "
+                           "el plan es obsoleto. Vuelva a optimizar.", 409, codigo="plan_obsoleto")
             return jsonify({"ok": True, "retazos_dados_de_alta": k,
                             "hojas_descontadas": sum(used.values()), "corrida": _run(rid)})
 
@@ -620,5 +765,13 @@ def create_app(db_path: str | None = None) -> Flask:
 
 
 if __name__ == "__main__":
-    port = int(os.environ.get("PORT", 5000))
-    create_app().run(host="0.0.0.0", port=port, debug=False, threaded=True)
+    ap = argparse.ArgumentParser(description="Servidor del Sistema de Optimización de Corte")
+    ap.add_argument("--db", help="archivo SQLite (por defecto SPRINTWINDOW_DB o backend/data/cortes.db)")
+    ap.add_argument("--port", type=int, default=int(os.environ.get("PORT", 5000)))
+    ap.add_argument("--host", default=os.environ.get("HOST", "127.0.0.1"),
+                    help="use 0.0.0.0 para abrirlo desde otros equipos de la red")
+    a = ap.parse_args()
+    application = create_app(a.db)
+    print(f"Base de datos: {os.path.abspath(a.db or os.environ.get('SPRINTWINDOW_DB', os.path.join(BASE, 'data', 'cortes.db')))}")
+    print(f"Abra http://localhost:{a.port}  (Ctrl+C para detener)")
+    application.run(host=a.host, port=a.port, debug=False, threaded=True)

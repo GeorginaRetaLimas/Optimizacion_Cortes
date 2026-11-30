@@ -6,7 +6,14 @@ export const fmt = (v, d = 1) =>
     ? "—"
     : Number(v).toLocaleString("es-MX", { maximumFractionDigits: d, minimumFractionDigits: 0 });
 
-export const pct = (v) => `${fmt(v, 1)} %`;
+/** Porcentaje para presentación. null/undefined = sin denominador: "N/A". */
+export const pct = (v, d = 1) => (v === null || v === undefined ? "N/A" : `${fmt(v, d)} %`);
+
+/** Número sin redondear (para verificar cuentas a mano). */
+export const raw = (v) => (v === null || v === undefined ? "N/A" : String(Number(v)));
+
+/** ¿Cabe la hoja a escala 1:1 en una carta? (mismo criterio que el servidor) */
+export const fitsLetter = (w, h) => (w <= 267.4 && h <= 180.9) || (w <= 203.9 && h <= 244.4);
 
 export function Modal({ title, onClose, children, wide }) {
   useEffect(() => {

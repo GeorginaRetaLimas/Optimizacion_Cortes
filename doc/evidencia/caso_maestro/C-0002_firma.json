@@ -1,0 +1,33 @@
+{
+ "hojas": [
+  {
+   "hoja": "H001",
+   "lote": "RZ-C-0001-001",
+   "secuencia": 1,
+   "piezas": [
+    [
+     "OP-104",
+     "Pieza",
+     7.0,
+     7.0,
+     50.0,
+     40.0,
+     false
+    ]
+   ],
+   "retazos": []
+  }
+ ],
+ "metricas": {
+  "total_hojas": 1,
+  "area_material": 5476.0,
+  "area_piezas": 2000.0,
+  "area_retazos": 0,
+  "area_merma": 3476.0,
+  "aprovechamiento": 36.523009495982464,
+  "merma_neta": 63.47699050401753,
+  "pct_retazos": 0.0,
+  "ordenes_cubiertas": 1,
+  "adherencia_cola": 100.0
+ }
+}

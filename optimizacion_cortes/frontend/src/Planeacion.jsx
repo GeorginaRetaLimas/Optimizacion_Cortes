@@ -1,16 +1,115 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, errorList } from "./api.js";
 import { OrderForm, Queue } from "./Ordenes.jsx";
-import { Errors, Importer, Modal, Sparkline, fmt, pct } from "./ui.jsx";
+import { Errors, Importer, Modal, Sparkline, fitsLetter, fmt, pct, raw } from "./ui.jsx";
 
 const QUICK_SECONDS = 5; // simulación rápida tras reordenar la cola (RF-05)
 
 function Delta({ now, before, better = "up", unit = " pts" }) {
-  if (before === undefined || before === null) return null;
+  if (before === undefined || before === null || now === undefined || now === null) return null;
   const d = now - before;
   if (Math.abs(d) < 0.05) return <div className="d">sin cambio</div>;
   const good = better === "up" ? d > 0 : d < 0;
   return <div className={`d ${good ? "up" : "down"}`}>{d > 0 ? "+" : ""}{fmt(d, 1)}{unit} vs. antes</div>;
+}
+
+const m2 = (v) => (v === null || v === undefined ? "N/A" : fmt(v / 1e6, 4));
+
+/** Paso 4: cuentas verificables por hoja y globales (mm², sin redondear). */
+function Cuentas({ run }) {
+  const [open, setOpen] = useState(false);
+  const hs = run.hojas;
+  if (!hs.length) return null;
+  const tot = (k) => hs.reduce((a, s) => a + s[k], 0);
+  const T = { area: tot("area"), area_piezas: tot("area_piezas"), area_retazos: tot("area_retazos"), area_merma: tot("area_merma") };
+  const check = (x) => x.area - x.area_piezas - x.area_retazos - x.area_merma;
+  return (
+    <div className="card">
+      <div className="row">
+        <h2 style={{ margin: 0 }}>Cuentas verificables</h2>
+        <span className="spacer" />
+        <a className="btn sm" href={`/api/corridas/${run.id}/reporte.csv`}>Descargar reporte (.csv)</a>
+        <button className="btn sm" onClick={() => setOpen(!open)}>{open ? "Ocultar valores exactos" : "Ver valores exactos"}</button>
+      </div>
+      <p className="muted">
+        A<sub>material</sub> = área bruta (ancho × alto completos) de las hojas y retazos usados.
+        Se cumple A<sub>material</sub> = A<sub>piezas</sub> + A<sub>retazos</sub> + A<sub>merma</sub>;
+        aprovechamiento = 100·A<sub>piezas</sub>/A<sub>material</sub>, retazos = 100·A<sub>retazos</sub>/A<sub>material</sub>,
+        merma = 100·A<sub>merma</sub>/A<sub>material</sub>. La merma incluye refilado, kerf y sobrantes menores que el mínimo de retazo;
+        el retazo recuperable NO es merma. Área de colocación = zona interior donde pueden ir piezas (descuenta refilado
+        {run.hojas[0].separacion_refilado === "adicional" ? " y kerf" : ""} en cada lado).
+      </p>
+      <div className="table-wrap">
+        <table>
+          <thead><tr><th>Hoja</th><th>Lote</th><th className="num">Medidas (mm)</th><th className="num">A material</th>
+            <th className="num">A colocación</th><th className="num">A piezas</th><th className="num">A retazos</th>
+            <th className="num">A merma</th><th className="num">Aprov.</th><th className="num">Retazos</th><th className="num">Merma</th>
+            <th className="num">Piezas</th><th className="num">Comprobación</th></tr></thead>
+          <tbody>
+            {hs.map((s) => (
+              <tr key={s.hoja_id}>
+                <td><strong>{s.hoja_id}</strong></td><td>{s.codigo}</td>
+                <td className="num">{fmt(s.ancho, 1)} × {fmt(s.alto, 1)}</td>
+                <td className="num">{open ? raw(s.area) : m2(s.area)}</td>
+                <td className="num">{s.area_colocacion === undefined ? "—" : open ? raw(s.area_colocacion) : m2(s.area_colocacion)}</td>
+                <td className="num">{open ? raw(s.area_piezas) : m2(s.area_piezas)}</td>
+                <td className="num">{open ? raw(s.area_retazos) : m2(s.area_retazos)}</td>
+                <td className="num">{open ? raw(s.area_merma) : m2(s.area_merma)}</td>
+                <td className="num">{open ? raw(s.aprovechamiento) : pct(s.aprovechamiento, 2)}</td>
+                <td className="num">{open ? raw(s.pct_retazos) : pct(s.pct_retazos, 2)}</td>
+                <td className="num">{open ? raw(s.merma) : pct(s.merma, 2)}</td>
+                <td className="num">{s.piezas.length}</td>
+                <td className="num">{Math.abs(check(s)) < 1e-6 ? "✔ cuadra" : `✘ ${raw(check(s))}`}</td>
+              </tr>))}
+            <tr style={{ fontWeight: 700 }}>
+              <td>Total</td><td /><td />
+              <td className="num">{open ? raw(T.area) : m2(T.area)}</td><td />
+              <td className="num">{open ? raw(T.area_piezas) : m2(T.area_piezas)}</td>
+              <td className="num">{open ? raw(T.area_retazos) : m2(T.area_retazos)}</td>
+              <td className="num">{open ? raw(T.area_merma) : m2(T.area_merma)}</td>
+              <td className="num">{open ? raw(run.metricas.aprovechamiento) : pct(run.metricas.aprovechamiento, 2)}</td>
+              <td className="num">{open ? raw(run.metricas.pct_retazos) : pct(run.metricas.pct_retazos, 2)}</td>
+              <td className="num">{open ? raw(run.metricas.merma_neta) : pct(run.metricas.merma_neta, 2)}</td>
+              <td className="num">{hs.reduce((a, s) => a + s.piezas.length, 0)}</td>
+              <td className="num">{Math.abs(check(T)) < 1e-6 ? "✔ cuadra" : `✘ ${raw(check(T))}`}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p className="muted" style={{ marginBottom: 0 }}>Áreas en {open ? "mm² sin redondear" : "m² (redondeadas solo para mostrar; pulse “Ver valores exactos”)"}.</p>
+    </div>);
+}
+
+/** Comparación justa AG vs. baseline con las mismas entradas y reglas. */
+function Comparativa({ run }) {
+  const c = run.baseline;
+  if (!c) return null;
+  const b = c.baseline, m = run.metricas;
+  return (
+    <div className="card">
+      <h2>Comparación con un acomodo de referencia (baseline)</h2>
+      <div className="alert warn">{b.descripcion} El KPI de la ERS (12–18 %) se mide contra el promedio histórico real de SprintWindow durante el piloto; esta comparación no lo sustituye.</div>
+      <div className="table-wrap">
+        <table>
+          <thead><tr><th /><th className="num">Hojas</th><th className="num">A material (m²)</th><th className="num">Aprovechamiento</th>
+            <th className="num">Retazos</th><th className="num">Merma</th><th className="num">Piezas sin colocar</th></tr></thead>
+          <tbody>
+            <tr><td>Baseline por franjas</td><td className="num">{b.total_hojas}</td><td className="num">{m2(b.area_material)}</td>
+              <td className="num">{pct(b.aprovechamiento, 2)}</td><td className="num">{pct(b.pct_retazos, 2)}</td>
+              <td className="num">{pct(b.merma_neta, 2)}</td><td className="num">{b.piezas_sin_colocar}</td></tr>
+            <tr><td>Algoritmo genético</td><td className="num">{m.total_hojas}</td><td className="num">{m2(m.area_material)}</td>
+              <td className="num">{pct(m.aprovechamiento, 2)}</td><td className="num">{pct(m.pct_retazos, 2)}</td>
+              <td className="num">{pct(m.merma_neta, 2)}</td><td className="num">{m.piezas_pendientes}</td></tr>
+          </tbody>
+        </table>
+      </div>
+      {c.comparable ? (
+        <p>Diferencia de merma: <strong>{fmt(c.diferencia_pp, 2)} puntos porcentuales</strong> (merma<sub>base</sub> − merma<sub>AG</sub>).
+          Reducción relativa = 100·(merma<sub>base</sub> − merma<sub>AG</sub>)/merma<sub>base</sub> = <strong>{pct(c.reduccion_relativa, 2)}</strong>
+          {c.reduccion_relativa === null && " (la merma del baseline es cero: no se puede dividir)"}.
+          Sobre área absoluta de merma: {pct(c.reduccion_relativa_area, 2)}.</p>
+      ) : <p className="muted">No comparable: {c.motivo_no_comparable}.</p>}
+    </div>);
 }
 
 /** RF-10: métricas, planos y confirmación de una corrida. */
@@ -20,6 +119,8 @@ export function RunView({ run, previous, onConfirmed }) {
   const [msg, setMsg] = useState(null);
   const [errs, setErrs] = useState(null);
   const m = run.metricas, p = previous || {};
+  const empty = !run.hojas.length;
+  const estado = m.estado_solucion || (empty ? "sin_solucion" : m.ordenes_pendientes ? "parcial" : "completa");
   const confirm = async () => {
     if (!window.confirm(`¿Confirmar la orden de corte ${run.etiqueta}? Se descontarán ${m.total_hojas} hoja(s) del inventario y se darán de alta ${m.retazos_generados} retazo(s).`)) return;
     setBusy(true); setErrs(null);
@@ -30,6 +131,7 @@ export function RunView({ run, previous, onConfirmed }) {
     } catch (e) { setErrs(errorList(e)); } finally { setBusy(false); }
   };
   const pend = run.ordenes.filter((o) => !o.cubierta);
+  const denom = m.adherencia_denominador;
   return (
     <>
       <div className="card">
@@ -39,11 +141,13 @@ export function RunView({ run, previous, onConfirmed }) {
             {run.estado === "simulada" ? "Simulación (sin confirmar)" : run.estado}</span>
           <span className="muted">{run.creado} UTC · {fmt(m.segundos, 1)} s de cómputo</span>
           <span className="spacer" />
-          <a className="btn primary big" href={`/api/corridas/${run.id}/planos.zip`}>
-            <span className="step">3</span> Descargar planos (.zip)</a>
-          {run.estado === "simulada" && (
+          {!empty && <a className="btn primary big" href={`/api/corridas/${run.id}/planos.zip`}>
+            <span className="step">3</span> Descargar planos (.zip)</a>}
+          {run.estado === "simulada" && !empty && (
             <button className="btn ok big" disabled={busy} onClick={confirm}>Confirmar orden de corte</button>)}
         </div>
+        {estado === "sin_solucion" && <div className="alert err"><strong>Sin solución material.</strong> {m.aviso || "No se colocó ninguna pieza."} Los porcentajes se muestran como N/A porque no hay área de material que sirva de denominador.</div>}
+        {estado === "parcial" && <div className="alert warn"><strong>Plan parcial.</strong> {m.aviso}</div>}
         {run.estado === "obsoleta" && <div className="alert warn">Los datos cambiaron después de esta corrida. Vuelva a optimizar antes de confirmar.</div>}
         {msg && <div className="alert ok">{msg}</div>}
         <Errors list={errs} />
@@ -57,18 +161,28 @@ export function RunView({ run, previous, onConfirmed }) {
           <div className="metric"><div className="v">{pct(m.merma_neta)}</div><div className="l">Merma neta</div>
             <Delta now={m.merma_neta} before={p.merma_neta} better="down" /></div>
           <div className="metric"><div className="v">{pct(m.pct_retazos)}</div><div className="l">Área en retazos recuperables ({m.retazos_generados})</div></div>
-          <div className="metric"><div className="v">{m.ordenes_cubiertas} / {m.ordenes_total}</div><div className="l">Órdenes cubiertas</div></div>
+          <div className="metric"><div className="v">{m.ordenes_cubiertas} / {m.ordenes_total}</div><div className="l">Órdenes cubiertas (cobertura {pct(m.cobertura_ordenes, 0)})</div></div>
+          {m.piezas_requeridas !== undefined && <div className="metric"><div className="v">{m.piezas_colocadas} / {m.piezas_requeridas}</div><div className="l">Piezas colocadas</div></div>}
           <div className="metric"><div className="v" style={{ color: m.ordenes_pendientes ? "var(--err)" : undefined }}>{m.ordenes_pendientes}</div>
-            <div className="l">Pendientes por falta de stock</div></div>
-          <div className="metric"><div className="v">{pct(m.adherencia_cola)}</div><div className="l">Adherencia a la cola</div>
+            <div className="l">Pendientes por falta de stock{m.ordenes_parciales ? ` (${m.ordenes_parciales} parcial)` : ""}</div></div>
+          <div className="metric"><div className="v">{pct(m.adherencia_cola)}</div>
+            <div className="l">Adherencia a la cola{denom !== undefined ? ` (sobre ${denom} orden(es) completadas, ventana ${m.ventana_tolerancia})` : ""}
+              {m.adherencia_cumple_kpi === true && <> · <span className="badge ok">&gt; 95 %</span></>}
+              {m.adherencia_cumple_kpi === false && <> · <span className="badge warn">≤ 95 %</span></>}</div>
             <Delta now={m.adherencia_cola} before={p.adherencia_cola} /></div>
+          {m.adherencia_estricta !== undefined && <div className="metric"><div className="v">{pct(m.adherencia_estricta)}</div><div className="l">Adherencia estricta (ventana 0)</div></div>}
           {m.costo_merma > 0 && <div className="metric"><div className="v">${fmt(m.costo_merma, 0)}</div><div className="l">Costo estimado de merma</div></div>}
         </div>
+        <p className="muted" style={{ marginBottom: 0 }}>
+          Adherencia: se recalcula sobre la secuencia final de hojas (H001, H002…). Una orden termina en la última hoja que contiene una de sus piezas;
+          cuenta como “a tiempo” si no la rebasan más órdenes posteriores que la ventana de tolerancia. Las órdenes parciales o sin material no entran al denominador:
+          se reportan en cobertura. El KPI 3 exige más de 95 %.
+        </p>
         {pend.length > 0 && (
           <div className="alert warn">Órdenes sin cubrir: {pend.map((o) => `${o.numero} (${o.colocadas}/${o.requeridas} piezas, ${o.motivo.toLowerCase()})`).join("; ")}.</div>)}
       </div>
 
-      <div className="card">
+      {!empty && <div className="card">
         <h2>Planos de corte ({run.hojas.length} hojas, en secuencia de corte)</h2>
         <div className="sheets">
           {run.hojas.map((s) => (
@@ -83,21 +197,28 @@ export function RunView({ run, previous, onConfirmed }) {
                 <span className="spacer" />
                 <span>{pct(s.aprovechamiento)}</span>
                 <a className="btn sm" href={`/api/corridas/${run.id}/hojas/${s.hoja_id}.png?descargar=1`}>PNG</a>
+                {fitsLetter(s.ancho, s.alto) && <a className="btn sm" title="Plantilla a tamaño real para la maqueta"
+                  href={`/api/corridas/${run.id}/hojas/${s.hoja_id}.png?plantilla=1`}>1:1</a>}
               </div>
             </div>))}
         </div>
-      </div>
+      </div>}
+
+      <Cuentas run={run} />
+      {!empty && <Comparativa run={run} />}
 
       <div className="card">
         <h2>Detalle por material y por orden</h2>
         <div className="table-wrap">
           <table>
             <thead><tr><th>Material</th><th className="num">Piezas</th><th className="num">Hojas</th><th>Rotación</th>
-              <th className="num">Generaciones</th><th>Parada</th><th>Convergencia (aptitud)</th></tr></thead>
+              <th>Apertura de hojas</th><th className="num">Generaciones</th><th>Parada</th><th>Convergencia (aptitud)</th></tr></thead>
             <tbody>{run.grupos.map((g) => (
               <tr key={g.material}>
                 <td>{g.material}</td><td className="num">{g.piezas}</td><td className="num">{g.hojas}</td>
-                <td>{g.rotacion_permitida ? "Permitida" : <span className="badge veta">Bloqueada (veta)</span>}</td>
+                <td>{g.veta_mixta ? <span className="badge veta">Por hoja: {g.hojas_con_veta} con veta, {g.hojas_sin_veta} sin veta</span>
+                  : g.rotacion_permitida ? "Permitida" : <span className="badge veta">Bloqueada (veta)</span>}</td>
+                <td>{g.politica_hoja === "menor_area" ? "Hoja más pequeña que sirve" : g.politica_hoja === "mayor_area" ? "Hoja más grande" : "—"}</td>
                 <td className="num">{g.generaciones}</td><td>{g.criterio_parada} ({fmt(g.segundos, 1)} s)</td>
                 <td><Sparkline values={g.historial} /></td>
               </tr>))}</tbody>
@@ -106,14 +227,16 @@ export function RunView({ run, previous, onConfirmed }) {
         <div className="table-wrap" style={{ marginTop: 12 }}>
           <table>
             <thead><tr><th className="num">Pos.</th><th>Orden</th><th>Prioridad</th><th className="num">Piezas</th>
-              <th>Estado</th><th className="num">Atraso en cola</th></tr></thead>
+              <th>Estado</th><th>Termina en</th><th className="num">Atraso en cola</th></tr></thead>
             <tbody>{run.ordenes.map((o) => (
               <tr key={o.id}>
                 <td className="num">{o.posicion}</td><td>{o.numero}</td>
                 <td>{o.prioridad === "Urgente" ? <span className="badge urg">Urgente</span> : "Normal"}</td>
                 <td className="num">{o.colocadas} / {o.requeridas}</td>
                 <td>{o.cubierta ? <span className="badge ok">Cubierta</span> : <span className="badge warn">{o.motivo}</span>}</td>
-                <td className="num">{o.desplazamiento ? `${o.desplazamiento} pos.` : "—"}</td>
+                <td>{o.terminacion_hoja || "—"}</td>
+                <td className="num">{o.desplazamiento === null || o.desplazamiento === undefined ? (o.cubierta ? "—" : "N/A (no completada)")
+                  : o.desplazamiento ? `${o.desplazamiento} pos.` : "0"}</td>
               </tr>))}</tbody>
           </table>
         </div>

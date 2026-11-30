@@ -1,0 +1,4 @@
+﻿hoja,lote,es_retazo,ancho_mm,alto_mm,A_material_mm2,A_colocacion_mm2,A_piezas_mm2,A_retazos_mm2,A_merma_mm2,aprovechamiento_pct,retazos_pct,merma_pct,piezas,retazos_generados,comprobacion_mm2
+H001,MQ-MA-240,0,240.0,160.0,38400.0,32996.0,24000.0,0,14400.0,62.5,0.0,37.5,2,0,0.0
+H002,MQ-BL-240,0,240.0,160.0,38400.0,32996.0,24400.0,5476.0,8524.0,63.541666666666664,14.260416666666668,22.197916666666668,3,1,0.0
+TOTAL,,,,,76800.0,,48400.0,5476.0,22924.0,63.020833333333336,7.130208333333334,29.848958333333332,5,1,

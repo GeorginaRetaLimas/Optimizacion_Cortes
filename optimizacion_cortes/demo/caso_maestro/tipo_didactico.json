@@ -1,0 +1,8 @@
+{
+  "nombre": "Panel didáctico",
+  "descripcion": "DIDÁCTICO para la maqueta escolar. No son fórmulas de SprintWindow: Ingeniería debe validar las reales.",
+  "holguras": {"holgura_alto": 10, "paneles": 2},
+  "componentes": [
+    {"nombre": "Panel", "ancho": "W / paneles", "alto": "H - holgura_alto", "cantidad": "paneles", "veta": "ancho"}
+  ]
+}

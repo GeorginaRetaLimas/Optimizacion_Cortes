@@ -2,15 +2,25 @@
 
 - Cromosoma: permutación de genes (ID_Pieza, Estado_Rotación) + decodificador
   constructivo (BLF / guillotina recursiva, ver packing.py).
-- Aptitud (minimizar):
-      F = w1 * sum_j(merma_j / A_hoja_j)
+- Aptitud (minimizar). Dos modos, parámetro `modo_aptitud`:
+  * "ers" (fórmula literal de la sección 4.2):
+      F = w1 * sum_j(A_merma_j / A_hoja_j) + w2 * sum_i(P_i * dT_i) - w3 * sum_k(A_retazo_k)
+    con A_retazo en m² (la ERS no fija la unidad; ver doc/FIDELIDAD_MOTOR_ERS.md).
+  * "normalizada" (valor por defecto, desviación documentada):
+      F = w1 * sum_j(A_merma_j / A_hoja_j)
         + w2 * sum_i(P_i * dT_i) / sum_i(P_i)
         - w3 * sum_k(A_retazo_k) / sum_j(A_hoja_j)
         + w4 * (sum_j(A_hoja_j) / sum(A_piezas) - 1)     (consumo de material)
-        + penalización por piezas sin colocar (falta de inventario)
+  En ambos modos se suma 1000 * (área sin colocar / área requerida) si
+  `penalizar_faltantes` está activo (no viene en la ERS; ver DECISIONES.md).
+- dT_i dentro del AG se mide en la secuencia LOCAL del subproblema de material
+  y se escala por (órdenes totales / órdenes del material) para aproximar el
+  atraso en la cola global antes de descontar la ventana de tolerancia. La
+  métrica que se reporta se recalcula sobre la secuencia global final
+  (optimizer.queue_adherence).
 - Selección por torneo determinístico (k=3) con elitismo (5 %).
 - Cruce OX o PMX. Mutación swap, inversión y alternancia de rotación.
-- Parada por G_max, estancamiento o T_max.
+- Parada por G_max, estancamiento o T_max (más un plazo global de la corrida).
 """
 from __future__ import annotations
 
@@ -36,6 +46,7 @@ class GAParams:
     crossover_rate: float = 0.9
     mutation_rate: float = 0.3
     seed: int | None = None
+    deadline: float | None = None  # instante time.monotonic() límite de toda la corrida
 
 
 @dataclass
@@ -46,6 +57,11 @@ class FitnessParams:
     w4: float = 1.0  # consumo de material (ver doc/DECISIONES.md)
     window: int = 2  # ventana de tolerancia (posiciones) de RN-04
     urgent_weight: float = 3.0  # P_i de una orden urgente (normal = 1)
+    # Factor para aproximar el atraso GLOBAL a partir del atraso dentro del
+    # material: (órdenes totales en la cola) / (órdenes de este material).
+    disp_scale: float = 1.0
+    mode: str = "normalizada"  # "normalizada" | "ers"
+    unplaced_penalty: bool = True  # penalización por piezas sin colocar
 
 
 @dataclass
@@ -55,6 +71,7 @@ class Evaluation:
     unplaced: list
     displacement: dict  # order_id -> dT_i
     terms: dict
+    policy: str = ""  # política de apertura de hojas con la que se decodificó
 
 
 @dataclass
@@ -68,10 +85,16 @@ class GAResult:
 
 
 class GeneticOptimizer:
-    def __init__(self, pieces: list[Piece], stock: list[SheetUnit], pack: PackParams,
+    def __init__(self, pieces: list[Piece], stock, pack: PackParams,
                  fit: FitnessParams, ga: GAParams, priorities: dict[int, float]):
+        """`stock` es una lista ya ordenada de SheetUnit, o un dict
+        {política: lista ordenada}. Con varias políticas, cada cromosoma se
+        decodifica con todas y se conserva la de menor aptitud."""
         self.pieces = pieces
-        self.stock = stock
+        self.stocks = stock if isinstance(stock, dict) else {"fija": stock}
+        units = next(iter(self.stocks.values()), [])
+        # La rotación es posible si existe al menos una hoja sin veta (RN-02 por hoja)
+        self.rot_any = pack.allow_rotation and any(not u.directional for u in units)
         self.pack = pack
         self.fit = fit
         self.ga = ga
@@ -82,7 +105,6 @@ class GeneticOptimizer:
         ranks = sorted({(p.order_rank, p.order_id) for p in pieces})
         self.order_q = {oid: i for i, (_, oid) in enumerate(ranks)}
         self.total_piece_area = sum(p.w * p.h for p in pieces) or 1.0
-        n = len(self.order_q)
         self.disp_norm = max(1.0, sum(priorities.get(o, 1.0) for o in self.order_q))
 
     # ------------------------------------------------------------------ aptitud
@@ -90,20 +112,37 @@ class GeneticOptimizer:
         ev = self.cache.get(chrom)
         if ev is not None:
             return ev
-        layouts, unplaced = decode(chrom, self.pieces, self.stock, self.pack)
+        best = None
+        for policy, stock in self.stocks.items():
+            layouts, unplaced = decode(chrom, self.pieces, stock, self.pack)
+            ev = self._score(layouts, unplaced, policy)
+            if best is None or ev.fitness < best.fitness - 1e-12:
+                best = ev
+        self.cache[chrom] = best
+        return best
+
+    def _score(self, layouts, unplaced, policy) -> Evaluation:
+        fp = self.fit
         t1 = sum(l.scrap_area / l.area for l in layouts)
-        total_area = sum(l.area for l in layouts) or 1.0
-        t3 = sum(l.offcut_area for l in layouts) / total_area
+        total_area = sum(l.area for l in layouts)
+        offcut_area = sum(l.offcut_area for l in layouts)
         disp = self._displacement(layouts, unplaced)
-        t2 = sum(self.priorities.get(o, 1.0) * d for o, d in disp.items()) / self.disp_norm
+        weighted = sum(self.priorities.get(o, 1.0) * d for o, d in disp.items())
         miss = sum(self.pieces[i].w * self.pieces[i].h for i in unplaced) / self.total_piece_area
-        t4 = total_area / self.total_piece_area - 1.0 if layouts else 0.0
-        f = (self.fit.w1 * t1 + self.fit.w2 * t2 - self.fit.w3 * t3 + self.fit.w4 * t4
-             + UNPLACED_PENALTY * miss)
-        ev = Evaluation(f, layouts, unplaced, disp,
-                        {"merma": t1, "cola": t2, "retazos": t3, "consumo": t4, "faltante": miss})
-        self.cache[chrom] = ev
-        return ev
+        penalty = UNPLACED_PENALTY * miss if fp.unplaced_penalty else 0.0
+        if fp.mode == "ers":
+            t2 = weighted
+            t3 = offcut_area / 1e6  # m²
+            t4 = 0.0
+            f = fp.w1 * t1 + fp.w2 * t2 - fp.w3 * t3 + penalty
+        else:
+            t2 = weighted / self.disp_norm
+            t3 = offcut_area / total_area if total_area else 0.0
+            t4 = total_area / self.total_piece_area - 1.0 if layouts else 0.0
+            f = fp.w1 * t1 + fp.w2 * t2 - fp.w3 * t3 + fp.w4 * t4 + penalty
+        return Evaluation(f, layouts, unplaced, disp,
+                          {"merma": t1, "cola": t2, "retazos": t3, "consumo": t4, "faltante": miss,
+                           "penalizacion": penalty}, policy)
 
     def _displacement(self, layouts, unplaced) -> dict[int, int]:
         """dT_i: cuántas posiciones se atrasa la orden i respecto a la cola,
@@ -117,14 +156,19 @@ class GeneticOptimizer:
         late = len(layouts)
         for i in unplaced:
             done[self.pieces[i].order_id] = late
-        seq = sorted(self.order_q, key=lambda o: (done.get(o, late), self.order_q[o]))
-        return {o: max(0, r - self.order_q[o] - self.fit.window) for r, o in enumerate(seq)}
+        # Empates (varias órdenes terminan en la misma hoja): dentro de la
+        # aptitud se resuelven de forma PESIMISTA (como si la orden más antigua
+        # saliera al final). Así el AG no "esconde" una orden temprana repartida
+        # hasta la última hoja. La métrica reportada usa el desempate por cola.
+        seq = sorted(self.order_q, key=lambda o: (done.get(o, late), -self.order_q[o]))
+        k = self.fit.disp_scale
+        return {o: max(0.0, (r - self.order_q[o]) * k - self.fit.window) for r, o in enumerate(seq)}
 
     # --------------------------------------------------------------- población
     def _seed_population(self) -> list[tuple]:
         P = self.pieces
         idx = list(range(len(P)))
-        rot_ok = self.pack.allow_rotation
+        rot_ok = self.rot_any
 
         def lay_long(i):  # rota para dejar el lado largo sobre X
             return rot_ok and P[i].h > P[i].w
@@ -167,7 +211,7 @@ class GeneticOptimizer:
         n = len(c)
         if n == 0:
             return tuple(c)
-        ops = ["swap", "inversion"] + (["rotation"] if self.pack.allow_rotation else [])
+        ops = ["swap", "inversion"] + (["rotation"] if self.rot_any else [])
         op = self.rng.choice(ops)
         if op == "rotation":
             k = self.rng.randrange(n)
@@ -184,20 +228,30 @@ class GeneticOptimizer:
     def run(self) -> GAResult:
         t0 = time.monotonic()
         g = self.ga
+        limit = t0 + g.time_limit
+        if g.deadline is not None:
+            limit = min(limit, g.deadline)
         pop = self._seed_population()
-        fits = [self.evaluate(c).fitness for c in pop]
+        # Las primeras soluciones (heurísticas) se evalúan siempre; las aleatorias
+        # solo mientras quede tiempo, para no exceder el plazo global (RNF-01).
+        fits = []
+        for n, c in enumerate(pop):
+            if n >= 2 and time.monotonic() >= limit:
+                pop = pop[:n]
+                break
+            fits.append(self.evaluate(c).fitness)
         best_i = min(range(len(pop)), key=lambda i: fits[i])
         best, best_f = pop[best_i], fits[best_i]
         history = [best_f]
         stale = 0
-        n_elite = max(1, math.ceil(g.elite_frac * g.population))
+        n_elite = max(1, math.ceil(g.elite_frac * len(pop)))
         gen = 0
         reason = "G_max alcanzado"
         if len(self.pieces) <= 1:
             reason = "Problema trivial"
         else:
             while gen < g.generations:
-                if time.monotonic() - t0 >= g.time_limit:
+                if time.monotonic() >= limit:
                     reason = "T_max alcanzado"
                     break
                 if stale >= g.stagnation:
@@ -206,7 +260,7 @@ class GeneticOptimizer:
                 gen += 1
                 order = sorted(range(len(pop)), key=lambda i: fits[i])
                 new = [pop[i] for i in order[:n_elite]]
-                while len(new) < g.population:
+                while len(new) < len(pop):
                     a = self._tournament(pop, fits)
                     if self.rng.random() < g.crossover_rate:
                         b = self._tournament(pop, fits)

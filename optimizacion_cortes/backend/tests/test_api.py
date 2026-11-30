@@ -155,7 +155,11 @@ def test_changes_make_simulation_obsolete(c):
 
 def test_params_require_admin_and_validate(c):
     assert c.put("/api/parametros", json={"kerf": 4}).status_code == 403
-    r = c.put("/api/parametros", json={"kerf": 20, "refilado": 5}, headers=PIN)
+    # Con separación "incluida" el kerf del refilado cae en la banda: refilado >= kerf
+    r = c.put("/api/parametros", json={"kerf": 20, "refilado": 5, "separacion_refilado": "incluida"}, headers=PIN)
     assert r.status_code == 400
+    # Con separación "adicional" (literal RN-03) se deja el kerf además del refilado
+    r = c.put("/api/parametros", json={"kerf": 20, "refilado": 5, "separacion_refilado": "adicional"}, headers=PIN)
+    assert r.status_code == 200
     r = c.put("/api/parametros", json={"kerf": 4, "modo_corte": "libre", "cruce": "PMX"}, headers=PIN)
     assert r.json["kerf"] == 4 and r.json["modo_corte"] == "libre"

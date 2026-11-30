@@ -144,10 +144,10 @@ def test_queue_priority_is_respected():
     assert res["metricas"]["adherencia_cola"] >= 95
 
 
-def test_rejects_trim_smaller_than_kerf():
+def test_rejects_trim_smaller_than_kerf_when_included():
     with pytest.raises(Exception):
         optimize([_lot(1, "B", "L", False)], [_order(1, "B", "L", [(100, 100, 1, "ancho")])],
-                 {**BASE_PARAMS, "kerf": 5, "refilado": 2})
+                 {**BASE_PARAMS, "kerf": 5, "refilado": 2, "separacion_refilado": "incluida"})
 
 
 def test_ga_improves_over_initial_population():

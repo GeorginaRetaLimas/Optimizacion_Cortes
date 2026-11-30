@@ -1,0 +1,4 @@
+numero,cliente,tipo_persiana,ancho_final,alto_final,cantidad,color,textura,espesor,prioridad
+OP-101,Maqueta,Panel didáctico,220,80,1,Blanco,Liso,1,Normal
+OP-102,Maqueta,Manual,100,120,2,Madera,Veta,1,Urgente
+OP-103,Maqueta,Manual,150,60,1,Blanco,Liso,1,Normal

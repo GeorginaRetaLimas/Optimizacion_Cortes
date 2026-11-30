@@ -2,13 +2,23 @@ import { useEffect, useState } from "react";
 import { api, errorList } from "./api.js";
 import { AdminGate, Errors, fmt } from "./ui.jsx";
 
+const LABELS = {
+  libre: "Anidamiento libre (CNC)", guillotina: "Guillotina (sierra)",
+  adicional: "Adicional: kerf además del refilado (literal ERS)", incluida: "Incluida: el kerf cae en la banda de refilado",
+  ambas: "Probar ambas y quedarse con la mejor", mayor_area: "Hoja más grande primero", menor_area: "Hoja más pequeña que sirva",
+  normalizada: "Normalizada + w4 (desviación documentada)", ers: "Literal de la ERS (A_retazo en m²)",
+  true: "Sí", false: "No",
+};
+
 const FIELDS = [
   { legend: "Proceso de corte", items: [
     ["kerf", "Grosor de corte / kerf (mm)", "Separación mínima entre piezas (RN-03)"],
-    ["refilado", "Margen de refilado por lado (mm)", "Debe ser ≥ kerf"],
+    ["refilado", "Margen de refilado por lado (mm)", "Con separación “incluida” debe ser ≥ kerf"],
     ["retazo_min_largo", "Retazo aprovechable: lado largo mínimo (mm)", "L_min (RN-06)"],
     ["retazo_min_ancho", "Retazo aprovechable: lado corto mínimo (mm)", "A_min (RN-06)"],
     ["modo_corte", "Tipo de corte", "RN-05", ["guillotina", "libre"]],
+    ["separacion_refilado", "Separación respecto al refilado", "RN-03", ["adicional", "incluida"]],
+    ["seleccion_hoja", "Apertura de hojas nuevas", "Retazos siempre primero (RF-03)", ["ambas", "mayor_area", "menor_area"]],
   ] },
   { legend: "Función de aptitud", items: [
     ["w1", "w1 · peso de la merma", ""],
@@ -17,6 +27,8 @@ const FIELDS = [
     ["w4", "w4 · peso del consumo de material", "Evita fragmentar en muchas hojas"],
     ["ventana_tolerancia", "Ventana de tolerancia de la cola (posiciones)", "RN-04"],
     ["peso_urgente", "Peso P_i de una orden urgente", "Normal = 1"],
+    ["modo_aptitud", "Fórmula de aptitud", "“ers” = literal sección 4.2 (sin w4)", ["normalizada", "ers"]],
+    ["penalizar_faltantes", "Penalizar piezas sin colocar", "No viene en la ERS; protege la cobertura", ["true", "false"]],
   ] },
   { legend: "Algoritmo genético", items: [
     ["poblacion", "Tamaño de población", ""],
@@ -26,7 +38,7 @@ const FIELDS = [
     ["cruce", "Operador de cruce", "", ["OX", "PMX"]],
     ["prob_cruce", "Probabilidad de cruce", "0 – 1"],
     ["prob_mutacion", "Probabilidad de mutación", "0 – 1"],
-    ["semilla", "Semilla aleatoria (vacío = aleatoria)", "Para resultados reproducibles"],
+    ["semilla", "Semilla aleatoria (vacío = aleatoria)", "Entero de 0 a 4294967295; para resultados reproducibles"],
   ] },
 ];
 
@@ -52,8 +64,8 @@ export function Parametros() {
               {g.items.map(([k, label, hint, opts]) => (
                 <label key={k}>{label}{hint && <span className="hint">{hint}</span>}
                   {opts ? (
-                    <select value={p[k]} onChange={(e) => setP({ ...p, [k]: e.target.value })}>
-                      {opts.map((o) => <option key={o} value={o}>{o === "libre" ? "Anidamiento libre (CNC)" : o === "guillotina" ? "Guillotina (sierra)" : o}</option>)}
+                    <select value={String(p[k])} onChange={(e) => setP({ ...p, [k]: e.target.value })}>
+                      {opts.map((o) => <option key={o} value={o}>{LABELS[o] || o}</option>)}
                     </select>
                   ) : (
                     <input type="number" step="any" value={p[k] ?? ""} onChange={(e) => setP({ ...p, [k]: e.target.value })} />

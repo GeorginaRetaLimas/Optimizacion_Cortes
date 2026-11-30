@@ -11,6 +11,8 @@ import unicodedata
 
 from openpyxl import Workbook, load_workbook
 
+from .validacion import NumeroInvalido, numero
+
 LOT_COLUMNS = ["codigo", "ancho", "alto", "espesor", "color", "textura",
                "veta_direccional", "cantidad", "costo_unitario"]
 LOT_REQUIRED = ["codigo", "ancho", "alto", "espesor", "color", "textura", "cantidad"]
@@ -77,17 +79,16 @@ def read_table(filename: str, data: bytes) -> list[dict]:
 
 
 def _num(v, field, errors, row, positive=True, integer=False, required=True):
+    """Número finito. Rechaza NaN, infinito y fracciones en campos enteros
+    (no trunca). Agrega el error a `errors` y devuelve None si no es válido."""
     if v is None or str(v).strip() == "":
         if required:
             errors.append({"fila": row, "campo": field, "mensaje": "Campo obligatorio vacío"})
         return None
     try:
-        x = float(str(v).replace(",", ".").strip())
-    except ValueError:
-        errors.append({"fila": row, "campo": field, "mensaje": f"'{v}' no es un número"})
-        return None
-    if integer and x != int(x):
-        errors.append({"fila": row, "campo": field, "mensaje": "Debe ser un número entero"})
+        x = numero(v, entero=integer, campo=field)
+    except NumeroInvalido as e:
+        errors.append({"fila": row, "campo": field, "mensaje": str(e).split(": ", 1)[-1]})
         return None
     if positive and x <= 0:
         errors.append({"fila": row, "campo": field, "mensaje": "Debe ser mayor que cero"})
@@ -95,7 +96,7 @@ def _num(v, field, errors, row, positive=True, integer=False, required=True):
     if not positive and x < 0:
         errors.append({"fila": row, "campo": field, "mensaje": "No puede ser negativo"})
         return None
-    return int(x) if integer else x
+    return x
 
 
 def _text(v, field, errors, row, required=True):

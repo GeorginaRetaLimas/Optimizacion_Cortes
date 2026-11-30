@@ -2,6 +2,7 @@
 corridas de optimización)."""
 from __future__ import annotations
 
+import hashlib
 import json
 import sqlite3
 from contextlib import contextmanager
@@ -67,7 +68,17 @@ CREATE TABLE IF NOT EXISTS corridas (
     parametros TEXT NOT NULL,
     resultado TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS meta (
+    clave TEXT PRIMARY KEY,
+    valor TEXT NOT NULL
+);
 """
+
+# Columnas agregadas después de la primera versión: se crean con ALTER TABLE
+# para que las bases existentes sigan funcionando sin perder datos.
+MIGRATIONS = {
+    "corridas": [("revision", "INTEGER"), ("huella", "TEXT")],
+}
 
 # RF-09: parámetros configurables (valores por defecto)
 DEFAULT_PARAMS = {
@@ -90,6 +101,10 @@ DEFAULT_PARAMS = {
     "prob_cruce": 0.9,
     "prob_mutacion": 0.3,
     "semilla": None,
+    "seleccion_hoja": "ambas",          # "mayor_area" | "menor_area" | "ambas"
+    "modo_aptitud": "normalizada",      # "normalizada" | "ers" (fórmula literal)
+    "penalizar_faltantes": True,        # penalización por piezas sin colocar
+    "separacion_refilado": "adicional",  # "adicional" (literal RN-03) | "incluida"
 }
 
 
@@ -102,6 +117,12 @@ def connect(path: str) -> sqlite3.Connection:
 
 def init(con: sqlite3.Connection) -> None:
     con.executescript(SCHEMA)
+    for table, cols in MIGRATIONS.items():
+        have = {r[1] for r in con.execute(f"PRAGMA table_info({table})")}
+        for name, typ in cols:
+            if name not in have:
+                con.execute(f"ALTER TABLE {table} ADD COLUMN {name} {typ}")
+    con.execute("INSERT OR IGNORE INTO meta(clave, valor) VALUES ('revision', '0')")
     for k, v in DEFAULT_PARAMS.items():
         con.execute("INSERT OR IGNORE INTO parametros(clave, valor) VALUES (?, ?)", (k, json.dumps(v)))
     if con.execute("SELECT COUNT(*) FROM tipos_persiana").fetchone()[0] == 0:
@@ -112,6 +133,21 @@ def init(con: sqlite3.Connection) -> None:
 
 @contextmanager
 def tx(con: sqlite3.Connection):
+    try:
+        yield con
+        con.commit()
+    except Exception:
+        con.rollback()
+        raise
+
+
+@contextmanager
+def tx_immediate(con: sqlite3.Connection):
+    """Transacción que toma el bloqueo de escritura desde el inicio, para que
+    otro proceso no pueda cambiar los datos entre la verificación y la escritura."""
+    if con.in_transaction:
+        con.commit()
+    con.execute("BEGIN IMMEDIATE")
     try:
         yield con
         con.commit()
@@ -191,5 +227,46 @@ def normalize_positions(con) -> None:
 
 def obsolete_runs(con) -> None:
     """Cualquier cambio en inventario, cola o parámetros deja obsoletas las
-    simulaciones que aún no se confirmaron."""
+    simulaciones que aún no se confirmaron y aumenta la revisión de los datos."""
     con.execute("UPDATE corridas SET estado = 'obsoleta' WHERE estado = 'simulada'")
+    bump_revision(con)
+
+
+def revision(con) -> int:
+    r = con.execute("SELECT valor FROM meta WHERE clave='revision'").fetchone()
+    return int(r[0]) if r else 0
+
+
+def bump_revision(con) -> None:
+    con.execute("UPDATE meta SET valor = CAST(CAST(valor AS INTEGER) + 1 AS TEXT) WHERE clave='revision'")
+
+
+# ------------------------------------------------- entradas de una corrida
+def optimizer_inputs(con) -> tuple[dict, list[dict], list[dict]]:
+    """Lee exactamente lo que recibe el motor: parámetros, lotes con
+    existencia y órdenes pendientes con piezas por cortar."""
+    params = get_params(con)
+    lots = rows(con.execute("SELECT * FROM lotes WHERE cantidad > 0 ORDER BY id"))
+    orders = [o for o in get_orders(con) if o["piezas_pendientes"] > 0]
+    return params, lots, orders
+
+
+_LOT_KEYS = ("id", "codigo", "ancho", "alto", "espesor", "color", "textura", "veta_direccional",
+             "cantidad", "costo_unitario", "es_retazo")
+_ORDER_KEYS = ("id", "numero", "tipo_persiana", "color", "textura", "espesor", "prioridad", "posicion")
+_PIECE_KEYS = ("id", "componente", "ancho", "alto", "cantidad", "cortadas", "veta")
+
+
+def fingerprint(params: dict, lots: list[dict], orders: list[dict]) -> str:
+    """Huella SHA-256 de las entradas de una corrida (snapshot verificable).
+    Si cambia cualquier lote, pieza, posición en la cola o parámetro, cambia la
+    huella y la corrida deja de ser confirmable."""
+    snap = {
+        "parametros": {k: params[k] for k in sorted(params)},
+        "lotes": [{k: l.get(k) for k in _LOT_KEYS} for l in sorted(lots, key=lambda l: l["id"])],
+        "ordenes": [{**{k: o.get(k) for k in _ORDER_KEYS},
+                     "piezas": [{k: p.get(k) for k in _PIECE_KEYS} for p in o["piezas"]]}
+                    for o in sorted(orders, key=lambda o: o["id"])],
+    }
+    data = json.dumps(snap, sort_keys=True, ensure_ascii=True, separators=(",", ":"))
+    return hashlib.sha256(data.encode()).hexdigest()
