@@ -18,10 +18,11 @@ from __future__ import annotations
 
 import time
 from collections import defaultdict
+from dataclasses import replace
 
 from .baseline import BASELINE_LABEL, shelf_pack
 from .ga import FitnessParams, GAParams, GeneticOptimizer
-from .packing import SHEET_POLICIES, PackParams, Piece, SheetUnit, order_stock
+from .packing import SHEET_POLICIES, PackParams, Piece, SheetUnit, decode, order_stock
 from .validate import check_layout, check_solution
 
 
@@ -181,6 +182,20 @@ def optimize(lots: list[dict], orders: list[dict], params: dict) -> dict:
         stocks = {pol: order_stock(units, pol) for pol in policies}
         result = GeneticOptimizer(pieces, stocks, pack, fit, ga, prio).run()
         best = result.best
+        if pack.guillotine and best.layouts:
+            # RN-06: el plan final se vuelve a decodificar (mismo cromosoma, misma
+            # política de hoja: mismas piezas en las mismas posiciones) consolidando
+            # los huecos que la partición en guillotina dejó repartidos en varios
+            # rectángulos libres. La búsqueda del AG no cambia.
+            final, unplaced = decode(result.chromosome, pieces, stocks[best.policy],
+                                     replace(pack, consolidate_offcuts=True))
+            same = (unplaced == best.unplaced and len(final) == len(best.layouts) and all(
+                [(q.piece, q.x, q.y, q.rotated) for q in a.placements]
+                == [(q.piece, q.x, q.y, q.rotated) for q in b.placements]
+                for a, b in zip(final, best.layouts)))
+            if not same:
+                raise OptimizationError("El plan final no coincide con la solución del AG")
+            best.layouts = final
 
         errors = [e for l in best.layouts for e in check_layout(l, pack, pieces)]
         errors += check_solution(best.layouts, best.unplaced, len(pieces))

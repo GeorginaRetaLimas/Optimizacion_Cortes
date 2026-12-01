@@ -48,6 +48,7 @@ Script de reproducción ejecutado en bases temporales antes de corregir (mismos 
 | 10 | Validación de retazos y tiempo multimaterial | | retazos validados; plazo global; 4 materiales en 22.6 s | `test_validator_checks_offcut_bounds_and_minimums`, `test_performance_200_pieces_50_sheets_four_materials` |
 | 11 | Baseline y KPI | | baseline independiente en cada corrida; KPI 1 sigue pendiente | `test_baseline_relative_reduction_examples` |
 | 12 | Paquete de demostración | | caso maestro, verificador, escenarios, manual, guion y plan | `test_caso_maestro.py` |
+| 13 | Huecos ≥ mínimo marcados como merma en guillotina (revisión del 30 nov) | 53 de 358 hojas aleatorias con un hueco cortable sin marcar; en la corrida de `seed.py`, H002 dejaba 383 × 251 mm como merma | 0 de 358; H002 y H003 recuperan 383 × 251 y 181 × 424 mm; merma global 5.99 → 5.48 % | `test_final_plan_marks_split_offcut`, `test_guillotine_consolidates_split_offcut`, `test_consolidated_offcuts_valid_and_never_smaller`; detalle en `CORRECCION_RN06_RETAZOS.md` |
 
 El hallazgo 2 no se reprodujo antes de corregir con un experimento propio: se tomó la descripción y las líneas de código citadas por la auditoría (el bloqueo se liberaba antes de guardar y confirmar solo revisaba cantidades), que se comprobaron leyendo `app.py`.
 
@@ -55,7 +56,7 @@ El hallazgo 2 no se reprodujo antes de corregir con un experimento propio: se to
 
 | Comprobación | Comando (desde la raíz) | Resultado |
 |---|---|---|
-| Pruebas automáticas completas | `cd optimizacion_cortes/backend && python -m pytest -v` | 99 passed in 62.28 s (`mediciones/pytest_completo.txt`) |
+| Pruebas automáticas completas | `cd optimizacion_cortes/backend && python -m pytest -v` | 99 passed in 62.28 s (`mediciones/pytest_completo.txt`); tras la corrección RN-06: 105 passed in 48.57 s (`correccion_rn06/salida_pruebas.txt`) |
 | Escenarios b) a i) | `python optimizacion_cortes/demo/escenarios/ejecutar_escenarios.py` | 32 de 32 (`mediciones/escenarios.txt`) |
 | Caso maestro igual al congelado | `python optimizacion_cortes/demo/preparar_demo.py --verificar` | C-0001 y C-0002 IGUAL |
 | Verificador independiente | `python optimizacion_cortes/demo/verificar_caso_maestro.py` | 54 comparaciones correctas; 20 mediciones físicas PENDIENTES |

@@ -120,3 +120,10 @@ F = w1 · Σ_j (A_merma,j / A_hoja,j)
 
 - Si no se coloca ninguna pieza, la corrida tiene `estado_solucion = "sin_solucion"` y los porcentajes son `null` (N/A en pantalla): no hay área de material que sirva de denominador. No se muestra 0 % de merma ni 100 % de adherencia.
 - Si se colocan algunas piezas pero no todas, el estado es "parcial" y se informa cuántas piezas y órdenes quedan pendientes.
+
+## 16. Retazos en guillotina: huecos repartidos (RN-06, 30 nov 2026)
+
+- En guillotina, el espacio libre queda partido en rectángulos que no se traslapan. Un hueco grande puede quedar repartido en varios que no califican por separado; antes se reportaba como merma.
+- En el plan final se consolidan: se buscan los rectángulos vacíos maximales y se aceptan, del mayor al menor, solo si el patrón completo (piezas + retazos) sigue siendo cortable de borde a borde. Nunca se recupera menos área que con la lectura directa.
+- La consolidación no se usa dentro del AG: multiplicaba el costo del decodificador y, con varios materiales, el AG llegaba al límite de tiempo con soluciones algo peores. RN-06 es informativa, así que se aplica al plan final volviendo a decodificar el mejor cromosoma (mismas piezas, mismas posiciones; si no coinciden, la corrida se rechaza).
+- Evidencia y mediciones: `doc/CORRECCION_RN06_RETAZOS.md`.

@@ -22,6 +22,7 @@ Documentación de la revisión del 30 de noviembre de 2026:
 | [`doc/GUION_DEMOSTRACION.md`](doc/GUION_DEMOSTRACION.md) | guion de la exposición |
 | [`doc/PLAN_CINCO_INTEGRANTES.md`](doc/PLAN_CINCO_INTEGRANTES.md) | tareas, responsables, revisores y bloques de exposición |
 | [`doc/CHECKLIST_CUMPLIMIENTO.md`](doc/CHECKLIST_CUMPLIMIENTO.md) | lista de cumplimiento de `PROMPT_AGENTE_MEJORAS_Y_DEMOSTRACION.txt` y `REVISION_ESTRICTA_ERS.txt` |
+| [`doc/CORRECCION_RN06_RETAZOS.md`](doc/CORRECCION_RN06_RETAZOS.md) | corrección del 30 de noviembre: retazos que en guillotina se reportaban como merma; antes y después con capturas |
 | [`doc/evidencia/`](doc/evidencia/) | corridas congeladas, planos, plantillas 1:1, capturas y mediciones |
 
 ---
@@ -130,7 +131,7 @@ Una solución (cromosoma) es una lista con todas las piezas en cierto orden. Cad
 
 Recorre la lista y coloca cada pieza en la primera hoja abierta donde quepa. Si no cabe en ninguna, abre otra hoja: primero el retazo más pequeño que la aloje y, si no hay, una hoja nueva. Con la opción por defecto ("ambas") cada solución se prueba abriendo primero la hoja más grande y también la más pequeña que sirva, y se conserva la mejor; en casos pequeños comparados contra una enumeración exacta, esto alcanzó el mínimo de material en 10 de 10 (ver `doc/FIDELIDAD_MOTOR_ERS.md`). Tiene dos modos de colocación:
 
-- **Guillotina** (sierra seccionadora): divide el espacio libre en rectángulos que no se traslapan y cada corte va de borde a borde. Elige el rectángulo libre que deja menos sobrante y corta por el lado que deja el retazo más grande.
+- **Guillotina** (sierra seccionadora): divide el espacio libre en rectángulos que no se traslapan y cada corte va de borde a borde. Elige el rectángulo libre que deja menos sobrante y corta por el lado que deja el retazo más grande. En el plan final, los huecos que quedaron repartidos en varios rectángulos libres se juntan en un retazo si se pueden sacar con cortes de borde a borde (ver `doc/CORRECCION_RN06_RETAZOS.md`).
 - **Anidamiento libre** (router CNC): MaxRects con la regla *bottom-left*, que coloca cada pieza lo más abajo y a la izquierda posible.
 
 El kerf se respeta "inflando" cada pieza: una pieza de 500 × 300 con kerf de 3 mm ocupa 503 × 303 dentro de un área útil que también crece 3 mm. Así, entre dos piezas siempre quedan al menos 3 mm. Con separación de refilado "adicional" (por defecto) la primera pieza empieza a refilado + kerf del borde.
@@ -177,7 +178,7 @@ Antes de guardar la corrida, cada hoja pasa por una validación geométrica: nin
 | RN-03 Kerf | Deja la separación configurada entre piezas y, por defecto, también entre la línea de refilado y la primera pieza |
 | RN-04 Cola | Penaliza atrasar órdenes; permite agruparlas dentro de la ventana de tolerancia |
 | RN-05 Tipo de corte | Guillotina o anidamiento libre, según el parámetro |
-| RN-06 Retazos | Marca como retazo recuperable todo sobrante que mida al menos L_min × A_min (300 × 150 mm por defecto) |
+| RN-06 Retazos | Marca como retazo recuperable todo sobrante que mida al menos L_min × A_min (300 × 150 mm por defecto); en guillotina también junta huecos repartidos en varios rectángulos libres, siempre que se puedan sacar con cortes de borde a borde |
 
 ---
 
@@ -341,7 +342,7 @@ Las rutas protegidas esperan el encabezado `X-Admin-Pin`.
 
 ```bash
 cd optimizacion_cortes/backend
-python -m pytest                 # 99 pruebas, incluidas las de rendimiento (~1 min)
+python -m pytest                 # 105 pruebas, incluidas las de rendimiento (~1 min)
 python -m pytest -m "not slow"   # sin las de rendimiento
 ```
 
@@ -349,7 +350,7 @@ Qué revisan:
 
 - geometría en 24 combinaciones (6 instancias × con y sin rotación × guillotina y libre): cada pieza aparece una sola vez, sin solapes, con separación ≥ kerf, dentro del área útil y cortable en guillotina cuando aplica;
 - que el validador detecte solapes, patrones que no son guillotina, retazos fuera del área o bajo el mínimo y rotaciones sobre veta;
-- material (RN-01), veta por hoja (RN-02), separación de refilado en los dos modos (RN-03), retazos mínimos (RN-06) y uso de retazos antes que hojas nuevas (RF-03), incluida su reutilización en una segunda corrida;
+- material (RN-01), veta por hoja (RN-02), separación de refilado en los dos modos (RN-03), retazos mínimos y huecos partidos en guillotina (RN-06) y uso de retazos antes que hojas nuevas (RF-03), incluida su reutilización en una segunda corrida;
 - que los cruces OX y PMX no repitan ni pierdan piezas, y que la mejor solución nunca empeore;
 - adherencia calculada sobre la secuencia global, con órdenes parciales, sin material y empates;
 - planes vacíos (N/A, sin confirmar ni exportar), cambios durante el cálculo, planes obsoletos y doble confirmación;
@@ -359,7 +360,7 @@ Qué revisan:
 - el caso maestro: igual a la corrida congelada con varias semillas y aprobado por el verificador independiente;
 - la API completa: altas, importación con errores, despiece y seguridad de fórmulas, orden de la cola, PIN, planos PNG (≥ 1920 × 1080 y DPI), plantilla 1:1, ZIP y confirmación.
 
-Escenarios de demostración y mediciones: `optimizacion_cortes/demo/escenarios/ejecutar_escenarios.py`, `optimizacion_cortes/demo/verificar_caso_maestro.py`, `optimizacion_cortes/backend/scripts/medir_rendimiento.py` y `scripts/comparar_politicas.py` (ver [`doc/PRUEBAS_DEMOSTRACION.md`](doc/PRUEBAS_DEMOSTRACION.md)).
+Escenarios de demostración y mediciones: `optimizacion_cortes/demo/escenarios/ejecutar_escenarios.py`, `optimizacion_cortes/demo/verificar_caso_maestro.py`, `optimizacion_cortes/backend/scripts/medir_rendimiento.py`, `scripts/comparar_politicas.py` y `scripts/medir_retazos_rn06.py` (ver [`doc/PRUEBAS_DEMOSTRACION.md`](doc/PRUEBAS_DEMOSTRACION.md)).
 
 ---
 

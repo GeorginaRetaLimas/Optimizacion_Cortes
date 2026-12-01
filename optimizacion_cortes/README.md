@@ -53,7 +53,7 @@ Variables de entorno opcionales:
 
 ```bash
 cd backend
-python -m pytest                 # todas (99), incluidas las de rendimiento (~1 min)
+python -m pytest                 # todas (105), incluidas las de rendimiento (~1 min)
 python -m pytest -m "not slow"   # sin las de rendimiento
 ```
 

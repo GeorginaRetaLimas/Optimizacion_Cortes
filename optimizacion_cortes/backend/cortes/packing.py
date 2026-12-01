@@ -99,6 +99,10 @@ class PackParams:
     guillotine: bool = True
     allow_rotation: bool = True  # False desactiva toda rotación (además de la veta por hoja)
     trim_kerf: bool = True  # True = "adicional": kerf extra respecto a la línea de refilado
+    # RN-06 en guillotina: False = lectura directa de los rectángulos libres
+    # (rápida, la usa el AG en cada evaluación); True = además consolida huecos
+    # repartidos en varios rectángulos libres (se aplica al plan final).
+    consolidate_offcuts: bool = False
 
     @property
     def edge(self) -> float:
@@ -327,16 +331,11 @@ def extract_offcuts(sheet: _OpenSheet, p: PackParams) -> list[Rect]:
     (w-k) x (h-k): el kerf del corte que lo separa de la pieza vecina.
     """
     k = p.kerf
-    out: list[Rect] = []
     if p.guillotine:
-        free = sorted(sheet.bin.free, key=lambda r: -r[2] * r[3])
-        for fx, fy, fw, fh in free:
-            rw, rh = fw - k, fh - k
-            if rw > EPS and rh > EPS and _qualifies(rw, rh, p):
-                out.append(Rect(fx + p.edge, fy + p.edge, rw, rh))
-        return out
+        return _guillotine_offcuts(sheet, p)
     # Anidamiento libre: los rectángulos libres se traslapan; se extraen de
     # forma voraz el mayor que califique, se marca como ocupado y se repite.
+    out: list[Rect] = []
     b = _MaxRectsBin(sheet.bin.W, sheet.bin.H)
     b.free = list(sheet.bin.free)
     while True:
@@ -348,3 +347,103 @@ def extract_offcuts(sheet: _OpenSheet, p: PackParams) -> list[Rect]:
         out.append(Rect(fx + p.edge, fy + p.edge, fw - k, fh - k))
         b.place(fx, fy, fw, fh)
     return out
+
+
+def _qualifying(free, p: PackParams):
+    """Rectángulos libres (coordenadas infladas) que califican como retazo."""
+    k = p.kerf
+    return [f for f in free if f[2] - k > EPS and f[3] - k > EPS
+            and _qualifies(f[2] - k, f[3] - k, p)]
+
+
+def _with(base: _MaxRectsBin, rects) -> _MaxRectsBin:
+    """Copia de `base` con `rects` marcados como ocupados."""
+    b = _MaxRectsBin(base.W, base.H)
+    b.free = list(base.free)
+    for r in rects:
+        b.place(*r)
+    return b
+
+
+def _guillotine_offcuts(sheet: _OpenSheet, p: PackParams) -> list[Rect]:
+    """RN-06 en modo guillotina.
+
+    El paso 2 solo corre con `p.consolidate_offcuts` (plan final); durante la
+    búsqueda del AG se usa el paso 1, que es mucho más barato.
+
+    1. Lectura directa: cada rectángulo libre del árbol de cortes que califica
+       (siempre es cortable en guillotina).
+    2. Si queda espacio vacío que califica y no se marcó (la partición dejó el
+       hueco repartido en varios rectángulos libres pegados), se buscan los
+       rectángulos vacíos MAXIMALES y se eligen de forma voraz, del mayor al
+       menor, aceptando cada uno solo si el patrón completo (piezas + retazos)
+       sigue siendo cortable de borde a borde. Se prueban dos variantes
+       (desde cero, que consolida sobrantes, y conservando los de la lectura
+       directa) y se queda la de mayor área recuperable (empate: menos
+       retazos, es decir, retazos más grandes).
+    """
+    from .validate import is_guillotine  # import local: validate importa packing
+
+    k = p.kerf
+    W, H = sheet.bin.W, sheet.bin.H
+    used = list(sheet.bin.used)
+    direct = _qualifying(sorted(sheet.bin.free, key=lambda r: -r[2] * r[3]), p)
+    if not p.consolidate_offcuts:
+        return [Rect(fx + p.edge, fy + p.edge, fw - k, fh - k) for fx, fy, fw, fh in direct]
+    # Filtro barato: los rectángulos libres de la guillotina son disjuntos, así
+    # que si lo que queda fuera de `direct` no suma el área de un retazo mínimo
+    # (inflado con kerf), no puede haber un hueco sin marcar.
+    rest = sum(f[2] * f[3] for f in sheet.bin.free if f not in direct)
+    min_area = ((max(p.offcut_min_long, p.offcut_min_short) + k)
+                * (min(p.offcut_min_long, p.offcut_min_short) + k))
+    if rest + EPS < min_area:
+        return [Rect(fx + p.edge, fy + p.edge, fw - k, fh - k) for fx, fy, fw, fh in direct]
+    # Espacio vacío maximal con solo las piezas colocadas.
+    base = _with(_MaxRectsBin(W, H), used)
+    # Caso común: no queda nada sin marcar -> mismo resultado que antes.
+    if not _qualifying(_with(base, direct).free, p):
+        chosen = direct
+    else:
+        def trimmed(cands, occupied):
+            """Variantes de cada hueco maximal recortadas hasta líneas de corte
+            (bordes de piezas y retazos): un hueco que cruza una línea de corte
+            no se puede sacar entero, pero sí la parte de un lado."""
+            xs = {v for r in occupied for v in (r[0], r[0] + r[2])}
+            ys = {v for r in occupied for v in (r[1], r[1] + r[3])}
+            out = set()
+            for cx, cy, cw, ch in cands:
+                xv = [(cx, cw)] + [(a, b - a) for x in xs if cx + EPS < x < cx + cw - EPS
+                                   for a, b in ((cx, x), (x, cx + cw))]
+                yv = [(cy, ch)] + [(a, b - a) for y in ys if cy + EPS < y < cy + ch - EPS
+                                   for a, b in ((cy, y), (y, cy + ch))]
+                for x, w in xv:
+                    for y, h in yv:
+                        out.add((x, y, w, h))
+            return _qualifying(out, p)
+
+        def greedy(start):
+            sel = list(start)
+            b = _with(base, sel)
+            while True:
+                maximal = _qualifying(b.free, p)
+                if not maximal:
+                    return sel
+                found = None
+                for cands in (maximal, lambda: trimmed(maximal, used + sel)):
+                    cands = cands() if callable(cands) else cands
+                    for c in sorted(cands, key=lambda r: (-r[2] * r[3], r[1], r[0])):
+                        if is_guillotine(used + sel + [c], 0.0, 0.0, W, H):
+                            found = c
+                            break
+                    if found:
+                        break
+                if found is None:
+                    return sel
+                sel.append(found)
+                b.place(*found)
+
+        def score(sel):
+            return (sum((r[2] - k) * (r[3] - k) for r in sel), -len(sel))
+
+        chosen = max((direct, greedy([]), greedy(direct)), key=score)
+    return [Rect(fx + p.edge, fy + p.edge, fw - k, fh - k) for fx, fy, fw, fh in chosen]

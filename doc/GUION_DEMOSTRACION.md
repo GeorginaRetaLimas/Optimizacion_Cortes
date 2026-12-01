@@ -23,7 +23,7 @@ Duración total: 20 minutos. Bloques y responsables en [`PLAN_CINCO_INTEGRANTES.
 | 3–7 | 2 | Pizarrón o lámina con la sección 3 de `CASO_MAESTRO_PROTOTIPO.md` | Zona de colocación 226 × 146; una hoja por material es el mínimo; áreas 76 800 = 48 400 + 5 476 + 22 924; 63.02 %, 7.13 %, 29.85 %. Por qué la madera no se gira. Qué es el AG y por qué no garantiza el óptimo. |
 | 7–11 | 4 | En vivo: **2 Optimizar** | Aparecen 2 hojas, 63 %, 29.8 %, 3/3 órdenes. Abrir **Cuentas verificables** → **Ver valores exactos**: los mismos números del pizarrón. Abrir H002 y señalar el retazo de 74 × 74. Mostrar el botón **1:1**. |
 | 11–15 | 5 | Maqueta | Mostrar las hojas cortadas siguiendo la plantilla; medir una pieza con la regla frente al profesor; mostrar la tabla mano-web-medición. **Confirmar orden de corte**, **1 Importar órdenes** con `ordenes_segunda_corrida.csv`, **2 Optimizar**: C-0002 usa el retazo RZ-C-0001-001. Cortar la pieza de 50 × 40 en el retazo. |
-| 15–18 | 3 | En vivo: robustez | Editar un lote en Inventario y volver: la corrida queda obsoleta y no se puede confirmar. Agregar una orden Rojo sin inventario: "Plan parcial"; con solo esa orden, "Sin solución material" y N/A. Mencionar las 99 pruebas automáticas y los 32 escenarios. |
+| 15–18 | 3 | En vivo: robustez | Editar un lote en Inventario y volver: la corrida queda obsoleta y no se puede confirmar. Agregar una orden Rojo sin inventario: "Plan parcial"; con solo esa orden, "Sin solución material" y N/A. Mencionar las 105 pruebas automáticas y los 32 escenarios. |
 | 18–20 | 1 | Lámina de cierre | Demostrado: caso maestro, reglas RN, integridad, tiempos, planos. Pendiente: fórmulas reales, histórico de merma, piloto de dos semanas, aprobación de operarios. Preguntas. |
 
 ## Si algo falla

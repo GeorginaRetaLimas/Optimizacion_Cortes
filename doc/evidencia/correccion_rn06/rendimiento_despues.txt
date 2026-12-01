@@ -1,0 +1,5 @@
+Equipo: Intel(R) Xeon(R) Processor @ 2.10GHz · 2 hilos · Linux 6.18.44-fc-v880 · Python 3.13.18
+| 200 piezas / 50 hojas | 1 | 25.31 | 19 | 76.57 | 5.52 | 17.91 | 100.00 | 200/200 |
+| 200 piezas / 50 hojas | 2 | 15.92 | 20 | 72.75 | 5.12 | 22.14 | 100.00 | 200/200 |
+| 200 piezas / 50 hojas | 4 | 14.60 | 22 | 70.63 | 4.75 | 24.63 | 90.00 | 200/200 |
+Extremo a extremo por la API (4 materiales, 40 órdenes): importar 0.01 s (HTTP 200) · optimizar 16.16 s (HTTP 201) · generar ZIP de 25 planos 11.54 s (6.7 MB). El requisito RNF-01 aplica al motor (optimizar).

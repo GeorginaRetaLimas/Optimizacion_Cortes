@@ -107,7 +107,7 @@ Marcas: [x] hecho y comprobado · [~] hecho en parte o con evidencia limitada ·
 
 ### Paso 9. Entrega
 
-- [x] Cambios probados (99 pruebas, 32 escenarios), matriz, caso maestro, cálculos independientes, manual, guion y plan.
+- [x] Cambios probados (105 pruebas tras la corrección RN-06 del 30 nov, 32 escenarios), matriz, caso maestro, cálculos independientes, manual, guion y plan.
 - [x] Documentación en `doc/` con nombres claros y enlazada desde el README.
 - [x] Markdown editable. No se generó PDF (opcional en el pedido).
 - [x] Comandos y resultados registrados (`doc/evidencia/mediciones/`).

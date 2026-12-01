@@ -175,3 +175,92 @@ def test_performance_200_pieces_50_sheets():
     assert time.monotonic() - t0 <= 30
     assert res["metricas"]["ordenes_cubiertas"] == 20
     assert sum(len(s["piezas"]) for s in res["hojas"]) == 200
+
+
+# ---------------------------------------------------------------------------
+# RN-06 en guillotina: huecos repartidos en varios rectángulos libres
+# ---------------------------------------------------------------------------
+def _hueco_cortable_sin_marcar(l, p):
+    """Mayor rectángulo vacío (con kerf) que cumple el mínimo de retazo, no está
+    marcado y se puede sacar sin romper la guillotina. None si no hay."""
+    import itertools
+    from cortes.packing import _qualifies
+    k, e, W, H = p.kerf, p.edge, l.unit.w, l.unit.h
+    obs = [(q.x - k, q.y - k, q.x + q.w + k, q.y + q.h + k) for q in l.placements]
+    obs += [(r.x - k, r.y - k, r.x + r.w + k, r.y + r.h + k) for r in l.offcuts]
+    rs = [(q.x, q.y, q.w + k, q.h + k) for q in l.placements] + [(r.x, r.y, r.w + k, r.h + k) for r in l.offcuts]
+    xs = sorted({e, W - e} | {v for o in obs for v in (o[0], o[2]) if e <= v <= W - e})
+    ys = sorted({e, H - e} | {v for o in obs for v in (o[1], o[3]) if e <= v <= H - e})
+    for x0, x1 in itertools.combinations(xs, 2):
+        for y0, y1 in itertools.combinations(ys, 2):
+            w, h = x1 - x0, y1 - y0
+            if (_qualifies(w, h, p)
+                    and all(o[2] <= x0 + 1e-6 or o[0] >= x1 - 1e-6 or o[3] <= y0 + 1e-6 or o[1] >= y1 - 1e-6
+                            for o in obs)
+                    and is_guillotine(rs + [(x0, y0, w + k, h + k)], e, e, W - e + k, H - e + k)):
+                return (x0, y0, w, h)
+    return None
+
+
+def test_guillotine_consolidates_split_offcut():
+    """RN-06: dos piezas de 200 x 500 en una hoja de 1000 x 800. Arriba de ellas
+    sobra un hueco de 403 x 271 mm que la partición en guillotina deja repartido
+    en dos rectángulos libres (ninguno califica solo). Debe marcarse como retazo
+    y el patrón debe seguir siendo cortable de borde a borde."""
+    from dataclasses import replace
+    pieces = [Piece(0, 200, 500, 0, 0), Piece(1, 200, 500, 1, 1)]
+    stock = [SheetUnit("S", 1, "S", 1000, 800)]
+    chrom = [(0, False), (1, False)]
+    p = PackParams(kerf=3, trim=10, offcut_min_long=300, offcut_min_short=150, guillotine=True)
+    antes, _ = decode(chrom, pieces, stock, p)  # lectura directa (la que usa el AG)
+    assert _hueco_cortable_sin_marcar(antes[0], p) is not None
+    pc = replace(p, consolidate_offcuts=True)
+    despues, _ = decode(chrom, pieces, stock, pc)
+    l = despues[0]
+    assert [(q.x, q.y) for q in l.placements] == [(q.x, q.y) for q in antes[0].placements]
+    assert (13.0, 516.0, 403.0, 271.0) in [(r.x, r.y, r.w, r.h) for r in l.offcuts]
+    assert check_layout(l, pc, pieces) == []
+    assert _hueco_cortable_sin_marcar(l, pc) is None
+    assert l.offcut_area > antes[0].offcut_area
+    assert l.used_area + l.offcut_area + l.scrap_area == pytest.approx(l.area)
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_consolidated_offcuts_valid_and_never_smaller(seed):
+    """La consolidación no mueve piezas, conserva la validez geométrica y nunca
+    recupera menos área que la lectura directa."""
+    from dataclasses import replace
+    pieces, stock = random_instance(seed, 60)
+    p = PackParams(kerf=3, trim=10, offcut_min_long=300, offcut_min_short=150, guillotine=True)
+    pc = replace(p, consolidate_offcuts=True)
+    rng = random.Random(seed)
+    chrom = [(i, rng.random() < 0.5) for i in rng.sample(range(len(pieces)), len(pieces))]
+    a, ua = decode(chrom, pieces, stock, p)
+    b, ub = decode(chrom, pieces, stock, pc)
+    assert ua == ub and len(a) == len(b)
+    for la, lb in zip(a, b):
+        assert [(q.piece, q.x, q.y, q.rotated) for q in la.placements] == \
+               [(q.piece, q.x, q.y, q.rotated) for q in lb.placements]
+        assert check_layout(lb, pc, pieces) == []
+        assert lb.offcut_area >= la.offcut_area - 1e-6
+        assert lb.used_area + lb.offcut_area + lb.scrap_area == pytest.approx(lb.area)
+
+
+def test_final_plan_marks_split_offcut():
+    """Extremo a extremo: el plan que entrega optimize() no deja huecos
+    cortables que cumplan el mínimo marcados como merma."""
+    # Hoja con veta direccional: no se permite girar, así el AG no puede
+    # esquivar el caso y el hueco de 403 x 271 aparece siempre.
+    lots = [_lot(1, "Nogal", "Veta", True, ancho=1000, alto=800, cantidad=1)]
+    orders = [_order(1, "Nogal", "Veta", [(200, 500, 2, "ancho")])]
+    res = optimize(lots, orders, BASE_PARAMS)
+    p = PackParams(kerf=3, trim=10, offcut_min_long=300, offcut_min_short=150, guillotine=True)
+    from cortes.packing import Placement, Rect, SheetLayout
+    for s in res["hojas"]:
+        l = SheetLayout(SheetUnit(s["unidad"], s["lote_id"], s["codigo"], s["ancho"], s["alto"]),
+                        [Placement(i, q["x"], q["y"], q["ancho"], q["alto"], q["rotada"])
+                         for i, q in enumerate(s["piezas"])],
+                        [Rect(r["x"], r["y"], r["ancho"], r["alto"]) for r in s["retazos"]])
+        assert _hueco_cortable_sin_marcar(l, p) is None
+        assert any(r["ancho"] == 403 and r["alto"] == 271 for r in s["retazos"])
+        assert s["area_piezas"] + s["area_retazos"] + s["area_merma"] == pytest.approx(s["area"])
