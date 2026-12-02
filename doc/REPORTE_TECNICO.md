@@ -14,17 +14,11 @@ Documentos relacionados:
 
 | Documento | Contenido |
 |---|---|
+| [`reporte_latex/reporte_tecnico.pdf`](reporte_latex/reporte_tecnico.pdf) | este reporte en LaTeX (PDF) |
 | [`proyecto.pdf`](proyecto.pdf) / [`proyecto.md`](proyecto.md) | ERS v1.0 (fuente de RN, RF, RNF, algoritmo y KPI) |
-| [`GUIA_ESTUDIO_Y_EXPOSICION.md`](GUIA_ESTUDIO_Y_EXPOSICION.md) | explicación sencilla y guion de cinco integrantes |
-| [`MODELO_CUADERNO.md`](MODELO_CUADERNO.md) | dibujo de la muestra y desarrollo de sus cuentas |
-| [`MATRIZ_TRAZABILIDAD.md`](MATRIZ_TRAZABILIDAD.md) | estado estricto de cada requisito |
-| [`FIDELIDAD_MOTOR_ERS.md`](FIDELIDAD_MOTOR_ERS.md) | motor contra la ERS término a término |
-| [`CORRECCION_RN06_RETAZOS.md`](CORRECCION_RN06_RETAZOS.md) | corrección del 30 de noviembre (retazos del AG en guillotina) |
 | [`MANUAL_USUARIO.md`](MANUAL_USUARIO.md) | uso del programa |
-| [`GUION_DEMOSTRACION.md`](GUION_DEMOSTRACION.md), [`PLAN_CINCO_INTEGRANTES.md`](PLAN_CINCO_INTEGRANTES.md) | exposición y tareas |
-| [`CASO_MAESTRO_PROTOTIPO.md`](CASO_MAESTRO_PROTOTIPO.md) | caso maestro de la maqueta (anterior a la muestra del cuaderno) |
 | [`../optimizacion_cortes/doc/DECISIONES.md`](../optimizacion_cortes/doc/DECISIONES.md) | interpretación del desarrollador de los puntos abiertos |
-| [`evidencia/correccion_comparacion/`](evidencia/correccion_comparacion/) | mediciones y salida de pruebas de esta revisión |
+| [`evidencia/caso_maestro/`](evidencia/caso_maestro/) | corridas congeladas del caso maestro |
 
 ---
 
@@ -74,7 +68,7 @@ Archivo `backend/cortes/ga.py`.
 | Parada | G_max, X generaciones sin mejora o T_max; además un plazo global de la corrida repartido entre materiales |
 | Retazos durante la búsqueda | lectura directa de los rectángulos libres del árbol de cortes (rápida). El plan **final** se reclasifica con la función común (sección 5) |
 
-No garantiza el óptimo global. En 10 casos pequeños con la política "ambas" alcanzó el mínimo de material de una enumeración exacta independiente ([`FIDELIDAD_MOTOR_ERS.md`](FIDELIDAD_MOTOR_ERS.md) §2) [Medido el 30 de noviembre].
+No garantiza el óptimo global. En 10 casos pequeños con la política "ambas" alcanzó el mínimo de material de una enumeración exacta independiente [Medido el 30 de noviembre].
 
 ## 3. Baseline por franjas
 
@@ -110,7 +104,7 @@ F = w1 · Σ_j (A_merma,j / A_hoja,j)
 | Penalización por piezas sin colocar | la fórmula literal no distingue colocar o no colocar si falta inventario | agregado, por validar (V) |
 | ΔT_i dentro del AG se mide por material y se escala | el AG resuelve un material a la vez | aproximación; la métrica reportada usa la secuencia global |
 
-Existe el modo `ers` con la fórmula literal (retazos en m², sin w4). Poner w4 = 0 no basta para recuperarla. Detalle: [`FIDELIDAD_MOTOR_ERS.md`](FIDELIDAD_MOTOR_ERS.md) §3. La muestra usa el modo `normalizada` con w1 = 1, w2 = 0.5, w3 = 0.3, w4 = 1.
+Existe el modo `ers` con la fórmula literal (retazos en m², sin w4). Poner w4 = 0 no basta para recuperarla. La muestra usa el modo `normalizada` con w1 = 1, w2 = 0.5, w3 = 0.3, w4 = 1.
 
 ## 5. Defecto de clasificación de retazos y su corrección (1 de diciembre de 2026)
 
@@ -159,7 +153,7 @@ Además, las pruebas anteriores de RN-06 (`test_guillotine_consolidates_split_of
 
 ### 5.4 Efecto medido en la comparación [Medido]
 
-Comando: `python scripts/medir_comparacion_justa.py` (desde `optimizacion_cortes/backend`). Salida completa: [`evidencia/correccion_comparacion/medicion.md`](evidencia/correccion_comparacion/medicion.md). Sobre las **mismas hojas del baseline** se calcula la merma con la regla anterior y con la común:
+Comando: `python scripts/medir_comparacion_justa.py` (desde `optimizacion_cortes/backend`). Sobre las **mismas hojas del baseline** se calcula la merma con la regla anterior y con la común:
 
 | Caso | Merma baseline antes | Merma baseline ahora | Merma AG | Ventaja AG antes | Ventaja AG ahora |
 |---|---|---|---|---|---|
@@ -171,7 +165,7 @@ En el caso industrial el AG usó 7 hojas y el baseline 13. La ventaja real del A
 
 Los números del caso industrial dependen del tiempo límite (25 s) y del equipo. Los del caso conocido y del caso maestro son deterministas.
 
-Nota sobre documentos anteriores: `CORRECCION_RN06_RETAZOS.md` y la evidencia congelada `evidencia/caso_maestro/C-0001.json` se generaron con la versión anterior; sus valores de baseline (por ejemplo, merma del baseline 31.20 % en C-0001) ya no corresponden al programa actual. Se conservan como registro histórico. La firma del caso maestro (piezas, retazos y métricas del AG) no cambió.
+Nota sobre la evidencia anterior: la evidencia congelada `evidencia/caso_maestro/C-0001.json` se generó con la versión anterior; sus valores de baseline (por ejemplo, merma del baseline 31.20 % en C-0001) ya no corresponden al programa actual. Se conserva como registro histórico. La firma del caso maestro (piezas, retazos y métricas del AG) no cambió.
 
 ## 6. Fórmulas de áreas y comparación justa
 
@@ -221,7 +215,7 @@ Dibujo en cm (×10 = mm): P1 (0.7, 0.7) 11 × 7; P2 (11.9, 0.7) 11 × 7; P3 (0.7
 | Retazo R1 | 54.76 | 5 476 | 14.2604167 |
 | Merma | 85.24 | 8 524 | 22.1979167 |
 
-Desglose de la merma (no se suma aparte): banda de refilado 39 cm² + separación de 0.2 cm junto al refilado 15.04 cm² + kerf entre piezas y tiras menores que 6 × 4 cm 31.20 cm² = 85.24 cm². Desarrollo completo: [`MODELO_CUADERNO.md`](MODELO_CUADERNO.md) §4.
+Desglose de la merma (no se suma aparte): banda de refilado 39 cm² + separación de 0.2 cm junto al refilado 15.04 cm² + kerf entre piezas y tiras menores que 6 × 4 cm 31.20 cm² = 85.24 cm².
 
 Comprobación automática del cálculo a mano [Medido]: `test_manual_layout_reference_values` construye ese acomodo en mm, lo valida (kerf, refilado, área útil, guillotina) y obtiene 38 400 / 24 400 / 5 476 / 8 524 mm² y los tres porcentajes; además la clasificación común asigna exactamente R1 = (159, 79) 74 × 74 mm a ese acomodo.
 
@@ -229,7 +223,7 @@ Estos valores son la referencia de **ese acomodo manual**. No son una medición 
 
 ### 7.3 Resultado del programa con la muestra [Pendiente]
 
-No se ejecutó la optimización de la muestra como parte de la preparación. Se obtendrá en vivo pulsando **Optimizar**. Si el programa encuentra otro acomodo, se presentan sus resultados reales y se explican las diferencias ([`MODELO_CUADERNO.md`](MODELO_CUADERNO.md) §6). Para registrar lo ocurrido, anotar después de la exposición:
+No se ejecutó la optimización de la muestra como parte de la preparación. Se obtendrá en vivo pulsando **Optimizar**. Si el programa encuentra otro acomodo, se presentan sus resultados reales y se explican las diferencias. Para registrar lo ocurrido, anotar después de la exposición:
 
 | Concepto | Valor en pantalla | Coincide con 7.2 |
 |---|---|---|
@@ -241,11 +235,9 @@ No se ejecutó la optimización de la muestra como parte de la preparación. Se 
 
 ### 7.4 Mediciones físicas [Pendiente]
 
-Tabla para llenar en [`MODELO_CUADERNO.md`](MODELO_CUADERNO.md) §5. No hay fotografías ni mediciones a la fecha.
+No hay fotografías ni mediciones a la fecha.
 
 ## 8. Matriz de requisitos (resumen) y limitaciones reales
-
-Matriz completa con evidencias: [`MATRIZ_TRAZABILIDAD.md`](MATRIZ_TRAZABILIDAD.md).
 
 | Grupo | Estado resumido |
 |---|---|
@@ -287,7 +279,6 @@ Limitaciones reales:
    - Repetirla deja la base de demostración otra vez en el estado inicial (sin corridas, inventario completo, mismos registros; la próxima corrida vuelve a ser C-0001).
    - En cualquier base que no se llame `demo_cuaderno*.db` responde 403 y no escribe nada; el botón aparece deshabilitado con la explicación.
 3. Pulsar **Optimizar** manualmente durante la exposición. Revisar **Cuentas verificables → Ver valores exactos**, el plano y la comparación con el baseline.
-4. Pasos detallados y reparto entre integrantes: [`GUIA_ESTUDIO_Y_EXPOSICION.md`](GUIA_ESTUDIO_Y_EXPOSICION.md) §10–11.
 
 API equivalente (para pruebas): `POST /api/demo/muestra-cuaderno`; `GET /api/estado` informa `base` y `demo_cuaderno`.
 
@@ -297,7 +288,7 @@ Entorno: Linux, Python 3.12.3 (`optimizacion_cortes/backend/.venv`), i5-13420H; 
 
 | Verificación | Resultado |
 |---|---|
-| `python -m pytest -v` (todas, incluidas las lentas), en bases temporales | **129 passed in 68.09 s** ([`evidencia/correccion_comparacion/pytest_completo.txt`](evidencia/correccion_comparacion/pytest_completo.txt)); antes de esta revisión eran 105 |
+| `python -m pytest -v` (todas, incluidas las lentas), en bases temporales | **129 passed in 68.09 s**; antes de esta revisión eran 105 |
 | Escenarios b) a i) (`demo/escenarios/ejecutar_escenarios.py`) | 32 de 32 comprobaciones correctas |
 | Caso maestro contra lo congelado (`preparar_demo.py --verificar --db` a una base temporal) | C-0001 y C-0002 IGUAL |
 | Carga de la muestra sin corridas ni optimizador | `test_sample_loads_only_inputs_and_never_optimizes` (el optimizador se reemplaza por uno que falla si se llama; 0 corridas; inventario sin descontar) |

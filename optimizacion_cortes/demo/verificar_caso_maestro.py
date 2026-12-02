@@ -1,8 +1,8 @@
 """Verificación INDEPENDIENTE del caso maestro (no importa el paquete `cortes`).
 
 Compara tres fuentes:
-  1. ESPERADO A MANO: valores escritos aquí a partir del cálculo desarrollado en
-     doc/CASO_MAESTRO_PROTOTIPO.md (sumas y restas de rectángulos).
+  1. ESPERADO A MANO: valores escritos aquí a partir del cálculo a mano del caso
+     maestro (sumas y restas de rectángulos).
   2. WEB: la corrida congelada que produjo la aplicación
      (doc/evidencia/caso_maestro/C-0001.json y C-0002.json).
   3. MEDIDO: la tabla de mediciones físicas que el equipo llena
@@ -50,7 +50,7 @@ HAND = {
 # W/paneles = 220/2 = 110; H - holgura_alto = 80 - 10 = 70; cantidad = paneles = 2)
 PIECES = {"OP-101": (110, 70), "OP-102": (100, 120), "OP-103": (150, 60), "OP-104": (50, 40)}
 
-# Tolerancias (se justifican en doc/CASO_MAESTRO_PROTOTIPO.md, sección 6)
+# Tolerancias de medición física del caso maestro
 TOL_NUM_MM2 = 1e-6     # aritmética de punto flotante: web vs. mano
 TOL_NUM_PCT = 1e-9
 TOL_FIS_MM = 1.0       # medición física de longitudes con regla milimétrica y cúter

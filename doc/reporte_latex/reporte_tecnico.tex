@@ -199,8 +199,7 @@ Retazos durante la búsqueda & lectura directa de los rectángulos libres del á
 \end{table}
 
 No garantiza el óptimo global. En 10 casos pequeños con la política ``ambas'' alcanzó el mínimo
-de material de una enumeración exacta independiente (\code{FIDELIDAD\_MOTOR\_ERS.md} §2),
-medido el 30 de noviembre.
+de material de una enumeración exacta independiente, medido el 30 de noviembre.
 
 % =================================================================== 3
 \section{Baseline por franjas}
@@ -257,7 +256,7 @@ $\Delta T_i$ dentro del AG se mide por material y se escala & el AG resuelve un 
 \end{table}
 
 Existe el modo \code{ers} con la fórmula literal (retazos en m², sin $w_4$). Poner $w_4 = 0$ no
-basta para recuperarla. Detalle: \code{FIDELIDAD\_MOTOR\_ERS.md} §3. La muestra usa el modo
+basta para recuperarla. La muestra usa el modo
 \code{normalizada} con $w_1 = 1$, $w_2 = 0.5$, $w_3 = 0.3$, $w_4 = 1$.
 
 % =================================================================== 5
@@ -340,7 +339,7 @@ ninguna con menos área de retazos que la lectura directa y todas válidas.\par}
 \subsection{Efecto medido en la comparación}
 
 Comando: \code{python scripts/medir\_comparacion\_justa.py} (desde \code{optimizacion\_cortes/backend}).
-Salida completa: \code{evidencia/correccion\_comparacion/medicion.md}. Sobre las \textbf{mismas
+Sobre las \textbf{mismas
 hojas del baseline} se calcula la merma con la regla anterior y con la común:
 
 \begin{table}[H]
@@ -364,10 +363,10 @@ comparación atribuía esa ventaja a la merma.
 Los números del caso industrial dependen del tiempo límite (25 s) y del equipo. Los del caso
 conocido y del caso maestro son deterministas.
 
-Nota sobre documentos anteriores: \code{CORRECCION\_RN06\_RETAZOS.md} y la evidencia congelada
-\code{evidencia/caso\_maestro/C-0001.json} se generaron con la versión anterior; sus valores de
+Nota sobre la evidencia anterior: la evidencia congelada
+\code{evidencia/caso\_maestro/C-0001.json} se generó con la versión anterior; sus valores de
 baseline (por ejemplo, merma del baseline 31.20\,\% en C-0001) ya no corresponden al programa
-actual. Se conservan como registro histórico. La firma del caso maestro (piezas, retazos y métricas
+actual. Se conserva como registro histórico. La firma del caso maestro (piezas, retazos y métricas
 del AG) no cambió.
 
 % =================================================================== 6
@@ -457,7 +456,6 @@ Merma     & 85.24  & 8\,524  & 22.1979167 \\
 
 Desglose de la merma (no se suma aparte): banda de refilado 39 cm² + separación de 0.2 cm junto al
 refilado 15.04 cm² + kerf entre piezas y tiras menores que $6 \times 4$ cm 31.20 cm² = 85.24 cm².
-Desarrollo completo: \code{MODELO\_CUADERNO.md} §4.
 
 Comprobación automática del cálculo a mano: \code{test\_manual\_layout\_reference\_values}
 construye ese acomodo en mm, lo valida (kerf, refilado, área útil, guillotina) y obtiene
@@ -533,8 +531,6 @@ comparación da empate: con sólo tres piezas no hay margen para que el AG gane.
 % =================================================================== 8
 \section{Matriz de requisitos (resumen) y limitaciones reales}
 
-Matriz completa con evidencias: \code{MATRIZ\_TRAZABILIDAD.md}.
-
 \begin{table}[H]
 \centering\small
 \caption{Estado resumido de los requisitos.}
@@ -589,7 +585,6 @@ python app.py --demo
     \item En cualquier base que no se llame \code{demo\_cuaderno*.db} responde 403 y no escribe nada; el botón aparece deshabilitado con la explicación.
   \end{itemize}
   \item Pulsar \textbf{Optimizar} manualmente durante la exposición. Revisar \textbf{Cuentas verificables $\rightarrow$ Ver valores exactos}, el plano y la comparación con el baseline.
-  \item Pasos detallados y reparto entre integrantes: \code{GUIA\_ESTUDIO\_Y\_EXPOSICION.md} §10--11.
 \end{enumerate}
 
 API equivalente (para pruebas): \code{POST /api/demo/muestra-cuaderno}; \code{GET /api/estado}
@@ -608,7 +603,7 @@ Entorno: Linux, Python 3.12.3 (\code{.venv}), i5-13420H; Node.js 22.19.0 para co
 \bfseries Verificación & \bfseries Resultado \\
 \midrule
 \code{python -m pytest} (todas, incluidas las lentas), 2 de diciembre de 2026 & \textbf{129 passed in 65.80 s} (después del cambio a cm² y 4 decimales) \\
-\code{python -m pytest -v}, 1 de diciembre de 2026 & 129 passed in 68.09 s (\code{evidencia/correccion\_comparacion/pytest\_completo.txt}); antes de esa revisión eran 105 \\
+\code{python -m pytest -v}, 1 de diciembre de 2026 & 129 passed in 68.09 s; antes de esa revisión eran 105 \\
 Escenarios b) a i) (\code{demo/escenarios/ejecutar\_escenarios.py}) & 32 de 32 comprobaciones correctas \\
 Caso maestro contra lo congelado (\code{preparar\_demo.py --verificar}) & C-0001 y C-0002 IGUAL \\
 Muestra del cuaderno en la interfaz (2 de diciembre) & carga + Optimizar: mismo acomodo y mismas áreas que la prueba a mano (sección 7.3) \\

@@ -90,6 +90,6 @@ doc/
 
 ## Trazabilidad de requerimientos
 
-La matriz con estado estricto, evidencia y brechas está en [`../doc/MATRIZ_TRAZABILIDAD.md`](../doc/MATRIZ_TRAZABILIDAD.md).
+El estado de cada requisito está resumido en el reporte técnico ([`../doc/reporte_latex/reporte_tecnico.pdf`](../doc/reporte_latex/reporte_tecnico.pdf), sección 8).
 
 > Las fórmulas de despiece precargadas son de referencia. Ingeniería de SprintWindow debe capturar las reales en la pestaña Despiece.

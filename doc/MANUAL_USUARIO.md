@@ -42,7 +42,7 @@ Falta (no se puede resolver solo con software):
 - Las fórmulas reales de despiece de SprintWindow. Las que trae el programa son de referencia y la del caso maestro es didáctica.
 - El dato histórico de merma del corte manual, necesario para medir el KPI de reducción del 12 al 18 %.
 - El piloto de dos semanas en planta y la aprobación de supervisores y operarios.
-- Construir y medir la maqueta física (tarea del equipo, ver [`PLAN_CINCO_INTEGRANTES.md`](PLAN_CINCO_INTEGRANTES.md)).
+- Construir y medir la maqueta física (tarea del equipo).
 
 ## 3. Glosario
 
@@ -77,15 +77,9 @@ Optimizacion_Cortes/
   doc/
     proyecto.pdf, proyecto.md      ERS v1.0 (fuente contractual)
     MANUAL_USUARIO.md              este manual
-    MATRIZ_TRAZABILIDAD.md         estado de cada RN, RF, RNF y KPI
-    LINEA_BASE_Y_EVIDENCIAS.md     comandos ejecutados, entorno y resultados
-    FIDELIDAD_MOTOR_ERS.md         motor contra la ERS: aptitud, veta, refilado, hojas
-    CASO_MAESTRO_PROTOTIPO.md      caso de la maqueta con cálculos a mano
-    PRUEBAS_DEMOSTRACION.md        pruebas a) a j) para repetir frente al profesor
-    GUION_DEMOSTRACION.md          guion minuto a minuto de la exposición
-    PLAN_CINCO_INTEGRANTES.md      tareas, responsables y bloques de exposición
-    CHECKLIST_CUMPLIMIENTO.md      lista de lo pedido en los dos archivos de revisión
-    evidencia/                     corridas congeladas, planos, capturas y mediciones
+    REPORTE_TECNICO.md             reporte técnico (Markdown)
+    reporte_latex/                 reporte técnico en LaTeX y su PDF
+    evidencia/caso_maestro/        corridas congeladas del caso maestro
   optimizacion_cortes/
     backend/                       servidor Python (Flask) y motor
       app.py                       API y servidor de la interfaz
@@ -284,11 +278,11 @@ Se carga con el botón **Cargar muestra del cuaderno** (pestaña Planeación, ta
 | Pedidos (en este orden) | MUESTRA-01: 2 piezas 110 × 70; MUESTRA-02: 1 pieza 150 × 60. Tipo Manual, prioridad Normal, veta canónica "ancho" |
 | Parámetros | kerf 2; refilado 5, separación adicional; retazo mínimo 60 × 40; guillotina; selección de hoja "ambas"; aptitud normalizada; w1 = 1, w2 = 0.5, w3 = 0.3, w4 = 1; ventana 2; semilla 7; población 30; generaciones 60; estancamiento 25; tiempo 10 s (el resto, en su valor por defecto) |
 
-Referencia a mano del acomodo del dibujo (no es medición ni óptimo): hoja 38 400 mm², piezas 24 400, retazo 5 476, merma 8 524; 63.5416667 %, 14.2604167 % y 22.1979167 %. Desarrollo en [`MODELO_CUADERNO.md`](MODELO_CUADERNO.md). Después se pulsa **Optimizar** a mano y se leen los resultados reales; si el programa encuentra otro acomodo, se explican las diferencias.
+Referencia a mano del acomodo del dibujo (no es medición ni óptimo): hoja 38 400 mm², piezas 24 400, retazo 5 476, merma 8 524; 63.5416667 %, 14.2604167 % y 22.1979167 %. Desarrollo en el reporte técnico, sección 7. Después se pulsa **Optimizar** a mano y se leen los resultados reales; si el programa encuentra otro acomodo, se explican las diferencias.
 
 ### 8.2 Caso maestro de la maqueta (anterior)
 
-El caso maestro está explicado y calculado a mano en [`CASO_MAESTRO_PROTOTIPO.md`](CASO_MAESTRO_PROTOTIPO.md). Resumen:
+Resumen del caso maestro:
 
 Parámetros (`optimizacion_cortes/demo/caso_maestro/parametros.json`): kerf 2 mm, refilado 5 mm con separación adicional (las piezas empiezan a 7 mm del borde), retazo mínimo 60 × 40 mm, guillotina, semilla 7.
 
@@ -311,7 +305,7 @@ Resultado esperado de C-0001 (calculado a mano y por la web): 2 hojas (H001 = MQ
 
 Segunda corrida C-0002, después de confirmar C-0001 y cargar `ordenes_segunda_corrida.csv` (OP-104, 1 × 50 × 40 mm Blanco): usa el retazo RZ-C-0001-001 de 74 × 74 mm, no abre hojas nuevas; aprovechamiento 36.52 %, merma 63.48 %.
 
-Capturas verificadas de la pantalla: [`evidencia/capturas/planeacion_C-0001.png`](evidencia/capturas/planeacion_C-0001.png) y [`evidencia/capturas/planeacion_sin_solucion.png`](evidencia/capturas/planeacion_sin_solucion.png). Los planos y plantillas de la corrida congelada están en [`evidencia/caso_maestro/`](evidencia/caso_maestro/).
+Los planos y plantillas de la corrida congelada están en [`evidencia/caso_maestro/`](evidencia/caso_maestro/).
 
 ## 9. Mensajes de error y cómo recuperarse
 
@@ -370,7 +364,7 @@ python optimizacion_cortes/demo/escenarios/ejecutar_escenarios.py     # escenari
 
 En Windows cambia `/` por `\` en las rutas.
 
-Salida de respaldo: si la computadora o el navegador fallan durante la exposición, abre los archivos de [`doc/evidencia/caso_maestro/`](evidencia/caso_maestro/) (planos PNG, plantillas 1:1, JSON y reporte CSV de C-0001 y C-0002) y las capturas de [`doc/evidencia/capturas/`](evidencia/capturas/). Lleva también una copia impresa de los planos y de la tabla de cálculo a mano.
+Salida de respaldo: si la computadora o el navegador fallan durante la exposición, abre los archivos de [`doc/evidencia/caso_maestro/`](evidencia/caso_maestro/) (planos PNG, plantillas 1:1, JSON y reporte CSV de C-0001 y C-0002). Lleva también una copia impresa de los planos y de la tabla de cálculo a mano.
 
 ## 11. El algoritmo genético explicado sin fórmulas
 
@@ -382,11 +376,11 @@ Salida de respaldo: si la computadora o el navegador fallan durante la exposici�
 6. Se detiene al llegar a G_max generaciones, al pasar X generaciones sin mejorar o al agotar el tiempo.
 7. Antes de guardar, cada hoja pasa por un validador geométrico independiente del decodificador. Si algo falla, la corrida se rechaza.
 
-Un algoritmo genético no garantiza el óptimo global. En los casos pequeños de la comparación de políticas se contrastó con una enumeración exacta (ver [`FIDELIDAD_MOTOR_ERS.md`](FIDELIDAD_MOTOR_ERS.md)); en casos grandes solo se puede afirmar que el resultado es válido y cuánto mejora frente al baseline.
+Un algoritmo genético no garantiza el óptimo global. En los casos pequeños de la comparación de políticas se contrastó con una enumeración exacta (ver el reporte técnico, sección 2); en casos grandes solo se puede afirmar que el resultado es válido y cuánto mejora frente al baseline.
 
 ## 12. Diferencias frente a la ERS
 
-El detalle está en [`FIDELIDAD_MOTOR_ERS.md`](FIDELIDAD_MOTOR_ERS.md) y [`../optimizacion_cortes/doc/DECISIONES.md`](../optimizacion_cortes/doc/DECISIONES.md). Las que debe conocer quien expone:
+El detalle está en el reporte técnico (sección 4) y en [`../optimizacion_cortes/doc/DECISIONES.md`](../optimizacion_cortes/doc/DECISIONES.md). Las que debe conocer quien expone:
 
 - La aptitud por defecto no es la fórmula literal: normaliza el término de cola y el de retazos, agrega w4 (consumo de material) y una penalización por piezas sin colocar. La fórmula literal está disponible como "Literal de la ERS", con A_retazo en m² porque la ERS no fija la unidad. Ambas son desviaciones o interpretaciones pendientes de validar con Ingeniería.
 - RF-07 dice agrupar por (color, textura); el programa agrupa también por espesor porque RN-01 lo exige.
@@ -401,7 +395,7 @@ Con evidencia en este repositorio:
 
 - El caso maestro da los mismos números a mano, en la web y en el verificador independiente (54 comparaciones), y el plan es idéntico con varias semillas.
 - Los planos cumplen la resolución de RNF-02 y contienen los elementos de RF-12 (con la etiqueta abreviada documentada para piezas diminutas).
-- Con 200 piezas y 50 hojas el motor termina en menos de 30 s en el equipo de prueba, con 1, 2 y 4 materiales (ver [`LINEA_BASE_Y_EVIDENCIAS.md`](LINEA_BASE_Y_EVIDENCIAS.md)).
+- Con 200 piezas y 50 hojas el motor termina en menos de 30 s en el equipo de prueba, con 1, 2 y 4 materiales.
 - La integridad: planes vacíos, cambios durante el cálculo, planes obsoletos, doble confirmación y entradas inválidas se rechazan, con pruebas automáticas.
 - La comparación AG contra baseline usa el mismo criterio de retazos y exige las mismas piezas; un mismo acomodo da las mismas áreas con los dos métodos (pruebas de regresión en `tests/test_retazos_comunes.py`).
 - Cargar la muestra del cuaderno no crea corridas, no llama al optimizador y no modifica otras bases (`tests/test_muestra_cuaderno.py`).

@@ -5,7 +5,7 @@
 - Aptitud (minimizar). Dos modos, parámetro `modo_aptitud`:
   * "ers" (fórmula literal de la sección 4.2):
       F = w1 * sum_j(A_merma_j / A_hoja_j) + w2 * sum_i(P_i * dT_i) - w3 * sum_k(A_retazo_k)
-    con A_retazo en m² (la ERS no fija la unidad; ver doc/FIDELIDAD_MOTOR_ERS.md).
+    con A_retazo en m² (la ERS no fija la unidad; ver el reporte técnico, sección 4).
   * "normalizada" (valor por defecto, desviación documentada):
       F = w1 * sum_j(A_merma_j / A_hoja_j)
         + w2 * sum_i(P_i * dT_i) / sum_i(P_i)

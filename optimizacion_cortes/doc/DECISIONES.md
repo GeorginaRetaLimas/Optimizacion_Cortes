@@ -2,7 +2,7 @@
 
 La ERS v1.0 deja algunos puntos abiertos o ambiguos. Este documento registra cómo se resolvió cada uno en la implementación, para que el equipo y el cliente puedan validarlos o pedir cambios. Es la interpretación del desarrollador: ninguna de estas decisiones está aprobada por SprintWindow solo por estar escrita aquí.
 
-Revisión del 30 de noviembre de 2026: se actualizaron las secciones 2, 3, 4, 5, 6, 9, 10 y 12 y se agregaron la 14 y la 15. El contraste detallado con la ERS está en `../../doc/FIDELIDAD_MOTOR_ERS.md`.
+Revisión del 30 de noviembre de 2026: se actualizaron las secciones 2, 3, 4, 5, 6, 9, 10 y 12 y se agregaron la 14 y la 15. El contraste con la ERS está en el reporte técnico (`../../doc/reporte_latex/`), sección 4.
 
 ## 1. Material (RN-01, RF-07)
 
@@ -59,7 +59,7 @@ F = w1 · Σ_j (A_merma,j / A_hoja,j)
 
 - **Guillotina**: partición recursiva de rectángulos libres, con elección del rectángulo por *Best Area Fit* y la regla de corte que deja el sobrante más grande. Los patrones son siempre cortables de borde a borde, y las pruebas lo verifican.
 - **Anidamiento libre (CNC)**: MaxRects con regla *Bottom-Left*, equivalente a BLF para rectángulos.
-- **Orden de apertura de hojas**: cuando una pieza no cabe en ninguna hoja abierta, se abre primero un **retazo** (el más pequeño de los que la alojan, RF-03). Si no hay, se abre una hoja nueva según `seleccion_hoja`: "mayor_area" (la más grande; era la única regla antes), "menor_area" (la más pequeña que sirva) o "ambas" (por defecto: cada cromosoma se decodifica con las dos reglas y se conserva la de menor aptitud). En empate de área, la de menor costo. Comparación contra una enumeración exacta en `../../doc/FIDELIDAD_MOTOR_ERS.md`.
+- **Orden de apertura de hojas**: cuando una pieza no cabe en ninguna hoja abierta, se abre primero un **retazo** (el más pequeño de los que la alojan, RF-03). Si no hay, se abre una hoja nueva según `seleccion_hoja`: "mayor_area" (la más grande; era la única regla antes), "menor_area" (la más pequeña que sirva) o "ambas" (por defecto: cada cromosoma se decodifica con las dos reglas y se conserva la de menor aptitud). En empate de área, la de menor costo. Comparación contra una enumeración exacta: reporte técnico, sección 2.
 - Si el gen pide una rotación que no cabe y la textura lo permite, se intenta la otra orientación.
 
 ## 7. Retazos recuperables (RN-06)
@@ -126,7 +126,7 @@ F = w1 · Σ_j (A_merma,j / A_hoja,j)
 - En guillotina, el espacio libre queda partido en rectángulos que no se traslapan. Un hueco grande puede quedar repartido en varios que no califican por separado; antes se reportaba como merma.
 - En el plan final se consolidan: se buscan los rectángulos vacíos maximales y se aceptan, del mayor al menor, solo si el patrón completo (piezas + retazos) sigue siendo cortable de borde a borde. Nunca se recupera menos área que con la lectura directa.
 - La consolidación no se usa dentro del AG: multiplicaba el costo del decodificador y, con varios materiales, el AG llegaba al límite de tiempo con soluciones algo peores. RN-06 es informativa, así que se aplica al plan final volviendo a decodificar el mejor cromosoma (mismas piezas, mismas posiciones; si no coinciden, la corrida se rechaza).
-- Evidencia y mediciones: `doc/CORRECCION_RN06_RETAZOS.md`.
+- Evidencia y mediciones: reporte técnico, sección 5.
 
 ## 17. Clasificación de retazos común al AG y al baseline (RN-06, 1 dic 2026)
 

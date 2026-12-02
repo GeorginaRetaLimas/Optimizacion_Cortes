@@ -1,4 +1,4 @@
-"""Escenarios de demostración repetibles (doc/PRUEBAS_DEMOSTRACION.md, b a i).
+"""Escenarios de demostración repetibles (b a i).
 
 Cada escenario crea una base TEMPORAL nueva con el inventario del caso maestro,
 aplica un cambio y compara el resultado con lo esperado. Nunca toca la base

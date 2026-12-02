@@ -9,30 +9,14 @@ Documentos relacionados:
 - [`doc/proyecto.pdf`](doc/proyecto.pdf) / [`doc/proyecto.md`](doc/proyecto.md): especificación de requerimientos (ERS v1.0).
 - [`optimizacion_cortes/doc/DECISIONES.md`](optimizacion_cortes/doc/DECISIONES.md): cómo se interpretaron los puntos que la ERS dejó abiertos (pendiente de validar con el cliente).
 
-Para estudiar y presentar (1 de diciembre de 2026):
+Documentación:
 
 | Documento | Para qué sirve |
 |---|---|
-| [`doc/GUIA_ESTUDIO_Y_EXPOSICION.md`](doc/GUIA_ESTUDIO_Y_EXPOSICION.md) | **guía de estudio**: problema, pantallas, merma vs. retazos, algoritmos, comparación, preguntas probables y guion de cinco integrantes |
-| [`doc/REPORTE_TECNICO.md`](doc/REPORTE_TECNICO.md) | **reporte técnico central**: arquitectura, algoritmos, aptitud vs. PDF, corrección de la comparación, muestra, requisitos y pendientes |
-| [`doc/MODELO_CUADERNO.md`](doc/MODELO_CUADERNO.md) | cómo dibujar la muestra del cuaderno y desarrollo de sus cuentas ([figura](doc/figuras/modelo_cuaderno.png)) |
-| [`doc/evidencia/correccion_comparacion/`](doc/evidencia/correccion_comparacion/) | medición antes/después de la comparación justa y salida de las pruebas |
-
-Documentación de la revisión del 30 de noviembre de 2026:
-
-| Documento | Para qué sirve |
-|---|---|
+| [`doc/reporte_latex/reporte_tecnico.pdf`](doc/reporte_latex/reporte_tecnico.pdf) | **reporte técnico** (PDF en LaTeX; fuente en `doc/reporte_latex/reporte_tecnico.tex`) |
+| [`doc/REPORTE_TECNICO.md`](doc/REPORTE_TECNICO.md) | versión en Markdown del reporte técnico |
 | [`doc/MANUAL_USUARIO.md`](doc/MANUAL_USUARIO.md) | manual completo para alguien que nunca vio el programa |
-| [`doc/MATRIZ_TRAZABILIDAD.md`](doc/MATRIZ_TRAZABILIDAD.md) | estado estricto de cada RN, RF, RNF y KPI con evidencia y brechas |
-| [`doc/LINEA_BASE_Y_EVIDENCIAS.md`](doc/LINEA_BASE_Y_EVIDENCIAS.md) | comandos ejecutados, entorno, hallazgos antes y después |
-| [`doc/FIDELIDAD_MOTOR_ERS.md`](doc/FIDELIDAD_MOTOR_ERS.md) | motor contra la ERS: aptitud término a término, veta, refilado, política de hojas |
-| [`doc/CASO_MAESTRO_PROTOTIPO.md`](doc/CASO_MAESTRO_PROTOTIPO.md) | caso de la maqueta con cálculos a mano y tabla mano-web-medición |
-| [`doc/PRUEBAS_DEMOSTRACION.md`](doc/PRUEBAS_DEMOSTRACION.md) | pruebas a) a j) repetibles frente al profesor |
-| [`doc/GUION_DEMOSTRACION.md`](doc/GUION_DEMOSTRACION.md) | guion de la exposición |
-| [`doc/PLAN_CINCO_INTEGRANTES.md`](doc/PLAN_CINCO_INTEGRANTES.md) | tareas, responsables, revisores y bloques de exposición |
-| [`doc/CHECKLIST_CUMPLIMIENTO.md`](doc/CHECKLIST_CUMPLIMIENTO.md) | lista de cumplimiento de `PROMPT_AGENTE_MEJORAS_Y_DEMOSTRACION.txt` y `REVISION_ESTRICTA_ERS.txt` |
-| [`doc/CORRECCION_RN06_RETAZOS.md`](doc/CORRECCION_RN06_RETAZOS.md) | corrección del 30 de noviembre: retazos que en guillotina se reportaban como merma; antes y después con capturas |
-| [`doc/evidencia/`](doc/evidencia/) | corridas congeladas, planos, plantillas 1:1, capturas y mediciones |
+| [`doc/evidencia/caso_maestro/`](doc/evidencia/caso_maestro/) | corridas congeladas del caso maestro (las usan `preparar_demo.py --verificar` y las pruebas) |
 
 ---
 
@@ -63,7 +47,7 @@ Documentación de la revisión del 30 de noviembre de 2026:
 4. Se revisan los planos. Si la cola cambia, la simulación se recalcula y se compara con la anterior.
 5. Se descargan los planos (uno por uno o en un .zip) y se confirma el corte. Al confirmar, el inventario se actualiza solo.
 
-La ruta corta pide tres clics dentro de la aplicación: **Importar órdenes**, **Optimizar** y **Descargar planos** (más la selección del archivo en el diálogo del sistema; ver `doc/PRUEBAS_DEMOSTRACION.md`, prueba j).
+La ruta corta pide tres clics dentro de la aplicación: **Importar órdenes**, **Optimizar** y **Descargar planos** (más la selección del archivo en el diálogo del sistema).
 
 ---
 
@@ -140,7 +124,7 @@ Una solución (cromosoma) es una lista con todas las piezas en cierto orden. Cad
 
 ### 3. Decodificador
 
-Recorre la lista y coloca cada pieza en la primera hoja abierta donde quepa. Si no cabe en ninguna, abre otra hoja: primero el retazo más pequeño que la aloje y, si no hay, una hoja nueva. Con la opción por defecto ("ambas") cada solución se prueba abriendo primero la hoja más grande y también la más pequeña que sirva, y se conserva la mejor; en casos pequeños comparados contra una enumeración exacta, esto alcanzó el mínimo de material en 10 de 10 (ver `doc/FIDELIDAD_MOTOR_ERS.md`). Tiene dos modos de colocación:
+Recorre la lista y coloca cada pieza en la primera hoja abierta donde quepa. Si no cabe en ninguna, abre otra hoja: primero el retazo más pequeño que la aloje y, si no hay, una hoja nueva. Con la opción por defecto ("ambas") cada solución se prueba abriendo primero la hoja más grande y también la más pequeña que sirva, y se conserva la mejor; en casos pequeños comparados contra una enumeración exacta, esto alcanzó el mínimo de material en 10 de 10 (ver el reporte técnico, sección 2). Tiene dos modos de colocación:
 
 - **Guillotina** (sierra seccionadora): divide el espacio libre en rectángulos que no se traslapan y cada corte va de borde a borde. Elige el rectángulo libre que deja menos sobrante y corta por el lado que deja el retazo más grande. En el plan final, los sobrantes se clasifican con una función común al AG y al baseline (`cortes/retazos.py`), que sólo mira la geometría: junta huecos repartidos en un retazo si se pueden sacar con cortes de borde a borde y nunca mueve piezas (ver `doc/REPORTE_TECNICO.md` §5).
 - **Anidamiento libre** (router CNC): MaxRects con la regla *bottom-left*, que coloca cada pieza lo más abajo y a la izquierda posible.
@@ -162,7 +146,7 @@ F = w1 · Σ merma_j / área_j                    (merma en cada hoja)
 - La merma es lo que sobra de una hoja después de quitar piezas y retazos recuperables. Un retazo no cuenta como merma.
 - ΔT_i es cuántas posiciones se atrasa la orden i respecto a su lugar en la cola, descontando una ventana de tolerancia. P_i vale 1 para una orden normal y 3 (configurable) para una urgente.
 - w4 no viene en la ERS. Se agregó porque, sin él, el motor repartía las piezas en más hojas para ganar el premio de retazos. La explicación está en `optimizacion_cortes/doc/DECISIONES.md`.
-- Esta fórmula normalizada es una desviación de la ERS. En Parámetros se puede elegir la fórmula literal de la sección 4.2 (A_retazo en m²). Poner w4 = 0 no basta para recuperarla; el contraste término por término está en `doc/FIDELIDAD_MOTOR_ERS.md`.
+- Esta fórmula normalizada es una desviación de la ERS. En Parámetros se puede elegir la fórmula literal de la sección 4.2 (A_retazo en m²). Poner w4 = 0 no basta para recuperarla; las diferencias están en el reporte técnico, sección 4.
 
 ### 5. Algoritmo genético
 
@@ -267,7 +251,7 @@ cd optimizacion_cortes/backend
 python app.py --demo        # base separada data/demo_cuaderno.db; no abre cortes.db
 ```
 
-En la página: **Cargar muestra del cuaderno** → "Muestra cargada. Pulsa Optimizar" → pulsar **Optimizar** a mano. Pasos completos en [`doc/GUIA_ESTUDIO_Y_EXPOSICION.md`](doc/GUIA_ESTUDIO_Y_EXPOSICION.md) §11.
+En la página: **Cargar muestra del cuaderno** → "Muestra cargada. Pulsa Optimizar" → pulsar **Optimizar** a mano. Pasos completos en el reporte técnico, sección 9.
 
 ### Base de demostración del caso maestro (no toca la base real)
 
@@ -383,7 +367,7 @@ Qué revisan:
 - el caso maestro: igual a la corrida congelada con varias semillas y aprobado por el verificador independiente;
 - la API completa: altas, importación con errores, despiece y seguridad de fórmulas, orden de la cola, PIN, planos PNG (≥ 1920 × 1080 y DPI), plantilla 1:1, ZIP y confirmación.
 
-Escenarios de demostración y mediciones: `optimizacion_cortes/demo/escenarios/ejecutar_escenarios.py`, `optimizacion_cortes/demo/verificar_caso_maestro.py`, `optimizacion_cortes/backend/scripts/medir_rendimiento.py`, `scripts/comparar_politicas.py`, `scripts/medir_retazos_rn06.py` y `scripts/medir_comparacion_justa.py` (ver [`doc/PRUEBAS_DEMOSTRACION.md`](doc/PRUEBAS_DEMOSTRACION.md)).
+Escenarios de demostración y mediciones: `optimizacion_cortes/demo/escenarios/ejecutar_escenarios.py`, `optimizacion_cortes/demo/verificar_caso_maestro.py`, `optimizacion_cortes/backend/scripts/medir_rendimiento.py`, `scripts/comparar_politicas.py`, `scripts/medir_retazos_rn06.py` y `scripts/medir_comparacion_justa.py`.
 
 ---
 
@@ -430,7 +414,7 @@ Dependencias de ejecución: Flask, Pillow y openpyxl (más Matplotlib y pytest e
 
 ## Trazabilidad de requerimientos
 
-La matriz completa, con estado estricto, evidencia, brechas y criterios de aceptación de cada RN, RF, RNF y KPI, está en [`doc/MATRIZ_TRAZABILIDAD.md`](doc/MATRIZ_TRAZABILIDAD.md). Resumen: las reglas RN-01 a RN-06 y la mayoría de los RF tienen pruebas automáticas; RF-06 (fórmulas reales), RN-04/KPI 3 (calibración de w2) y RF-12 (aprobación de operarios) son parciales; los KPI 1, 2 y 4 y el piloto de dos semanas no se pueden demostrar en este repositorio.
+La matriz completa, con estado estricto, evidencia, brechas y criterios de aceptación de cada RN, RF, RNF y KPI, está resumida en el reporte técnico, sección 8. Resumen: las reglas RN-01 a RN-06 y la mayoría de los RF tienen pruebas automáticas; RF-06 (fórmulas reales), RN-04/KPI 3 (calibración de w2) y RF-12 (aprobación de operarios) son parciales; los KPI 1, 2 y 4 y el piloto de dos semanas no se pueden demostrar en este repositorio.
 
 ---
 
