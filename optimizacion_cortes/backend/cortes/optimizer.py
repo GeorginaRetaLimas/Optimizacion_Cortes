@@ -18,11 +18,11 @@ from __future__ import annotations
 
 import time
 from collections import defaultdict
-from dataclasses import replace
 
 from .baseline import BASELINE_LABEL, shelf_pack
 from .ga import FitnessParams, GAParams, GeneticOptimizer
-from .packing import SHEET_POLICIES, PackParams, Piece, SheetUnit, decode, order_stock
+from .packing import SHEET_POLICIES, PackParams, Piece, SheetUnit, order_stock
+from .retazos import reclassify
 from .validate import check_layout, check_solution
 
 
@@ -61,6 +61,22 @@ def pack_params(params: dict, allow_rotation: bool = True) -> PackParams:
                       guillotine=params["modo_corte"] == "guillotina",
                       allow_rotation=allow_rotation,
                       trim_kerf=params.get("separacion_refilado", "adicional") == "adicional")
+
+
+def layout_areas(layout) -> dict:
+    """Áreas (mm², sin redondear) y porcentajes de UNA hoja terminada.
+
+    Se usa igual para el plan del AG y para el baseline: sólo depende de la
+    hoja, de las piezas colocadas y de los retazos que asignó la clasificación
+    común (retazos.classify_offcuts).
+    A_material = A_piezas + A_retazos + A_merma.
+    """
+    area = layout.area
+    return {"area": area, "area_piezas": layout.used_area, "area_retazos": layout.offcut_area,
+            "area_merma": layout.scrap_area,
+            "aprovechamiento": layout.used_area / area * 100,
+            "merma": layout.scrap_area / area * 100,
+            "pct_retazos": layout.offcut_area / area * 100}
 
 
 def queue_adherence(orders: list[dict], sheets: list[dict], status: dict, window: int) -> dict:
@@ -127,7 +143,11 @@ def optimize(lots: list[dict], orders: list[dict], params: dict) -> dict:
     order_status: dict[int, dict] = {}
     group_summaries = []
     baseline_sheets: list[dict] = []
-    baseline_unplaced = 0
+    # Identidad de las piezas sin colocar: (material, índice de la pieza dentro
+    # del subproblema). Ambos métodos reciben la MISMA lista de piezas, así que
+    # el mismo identificador es la misma pieza física de la misma orden.
+    baseline_unplaced: list[tuple] = []
+    ga_unplaced: list[tuple] = []
 
     for key, g in groups.items():
         # Piezas del subproblema (una por unidad pendiente de cortar)
@@ -182,20 +202,14 @@ def optimize(lots: list[dict], orders: list[dict], params: dict) -> dict:
         stocks = {pol: order_stock(units, pol) for pol in policies}
         result = GeneticOptimizer(pieces, stocks, pack, fit, ga, prio).run()
         best = result.best
-        if pack.guillotine and best.layouts:
-            # RN-06: el plan final se vuelve a decodificar (mismo cromosoma, misma
-            # política de hoja: mismas piezas en las mismas posiciones) consolidando
-            # los huecos que la partición en guillotina dejó repartidos en varios
-            # rectángulos libres. La búsqueda del AG no cambia.
-            final, unplaced = decode(result.chromosome, pieces, stocks[best.policy],
-                                     replace(pack, consolidate_offcuts=True))
-            same = (unplaced == best.unplaced and len(final) == len(best.layouts) and all(
-                [(q.piece, q.x, q.y, q.rotated) for q in a.placements]
-                == [(q.piece, q.x, q.y, q.rotated) for q in b.placements]
-                for a, b in zip(final, best.layouts)))
-            if not same:
-                raise OptimizationError("El plan final no coincide con la solución del AG")
-            best.layouts = final
+        # RN-06: el plan final se reclasifica con la función COMÚN
+        # (retazos.classify_offcuts), la misma que usa el baseline. Sólo lee la
+        # geometría final: las piezas no se mueven y la búsqueda del AG no cambia.
+        before = [[(q.piece, q.x, q.y, q.w, q.h, q.rotated) for q in l.placements] for l in best.layouts]
+        reclassify(best.layouts, pack)
+        if before != [[(q.piece, q.x, q.y, q.w, q.h, q.rotated) for q in l.placements]
+                      for l in best.layouts]:
+            raise OptimizationError("La clasificación de retazos alteró las piezas del plan")
 
         errors = [e for l in best.layouts for e in check_layout(l, pack, pieces)]
         errors += check_solution(best.layouts, best.unplaced, len(pieces))
@@ -222,7 +236,6 @@ def optimize(lots: list[dict], orders: list[dict], params: dict) -> dict:
                     "pieza_id": m["piece"].get("id"),
                     "ancho_pieza": float(m["piece"]["ancho"]), "alto_pieza": float(m["piece"]["alto"]),
                 })
-            area = layout.area
             e = pack.edge
             return {
                 "lote_id": lot["id"], "codigo": lot["codigo"], "unidad": layout.unit.uid,
@@ -234,13 +247,8 @@ def optimize(lots: list[dict], orders: list[dict], params: dict) -> dict:
                 "piezas": pls,
                 "retazos": [{"x": r.x, "y": r.y, "ancho": r.w, "alto": r.h} for r in layout.offcuts],
                 # Áreas en mm², sin redondear. area = A_material (bruta)
-                "area": area,
+                **layout_areas(layout),
                 "area_colocacion": max(0.0, layout.unit.w - 2 * e) * max(0.0, layout.unit.h - 2 * e),
-                "area_piezas": layout.used_area, "area_retazos": layout.offcut_area,
-                "area_merma": layout.scrap_area,
-                "aprovechamiento": layout.used_area / area * 100,
-                "merma": layout.scrap_area / area * 100,
-                "pct_retazos": layout.offcut_area / area * 100,
                 "costo_unitario": float(lot.get("costo_unitario") or 0),
                 "kerf": pack.kerf, "refilado": pack.trim, "borde_colocacion": e,
                 "separacion_refilado": "adicional" if pack.trim_kerf else "incluida",
@@ -277,11 +285,12 @@ def optimize(lots: list[dict], orders: list[dict], params: dict) -> dict:
         b_errors += check_solution(b_layouts, b_unplaced, len(pieces))
         if b_errors:
             raise OptimizationError("Validación del baseline fallida: " + "; ".join(b_errors[:5]))
-        baseline_unplaced += len(b_unplaced)
+        baseline_unplaced += [(label, i) for i in b_unplaced]
+        ga_unplaced += [(label, i) for i in best.unplaced]
         for j, l in enumerate(b_layouts):
-            baseline_sheets.append({"area": l.area, "area_piezas": l.used_area,
-                                    "area_retazos": l.offcut_area, "area_merma": l.scrap_area,
-                                    "es_retazo": l.unit.is_offcut})
+            baseline_sheets.append({**layout_areas(l), "es_retazo": l.unit.is_offcut,
+                                    "codigo": l.unit.code, "piezas": len(l.placements),
+                                    "retazos": len(l.offcuts)})
 
         group_summaries.append({
             "material": label, "piezas": len(pieces), "hojas": len(best.layouts),
@@ -367,18 +376,32 @@ def optimize(lots: list[dict], orders: list[dict], params: dict) -> dict:
                         "desplazamiento": adh["desplazamiento"].get(o["id"]),
                         "desplazamiento_estricto": adh["desplazamiento_estricto"].get(o["id"]),
                         **st})
-    comparativa = compare_baseline(metrics, baseline_sheets, baseline_unplaced)
+    comparativa = compare_baseline(metrics, baseline_sheets, baseline_unplaced, ga_unplaced)
     return {"metricas": metrics, "hojas": sheets_out, "ordenes": ordenes, "grupos": group_summaries,
             "baseline": comparativa}
 
 
-def compare_baseline(m: dict, b_sheets: list[dict], b_unplaced: int) -> dict:
+def compare_baseline(m: dict, b_sheets: list[dict], b_unplaced, ga_unplaced=None) -> dict:
     """Comparación justa AG vs. baseline con las mismas entradas y reglas.
 
     reducción relativa = 100 * (merma_base - merma_AG) / merma_base   (N/A si merma_base = 0)
     diferencia en puntos porcentuales = merma_base - merma_AG
-    Solo es comparable si ambos colocan las mismas piezas; si no, se informa N/A.
+
+    Las dos áreas de merma salen de la MISMA clasificación de sobrantes
+    (retazos.classify_offcuts), así que un mismo acomodo da la misma merma sin
+    importar el método que lo produjo.
+
+    Sólo es comparable si ambos planes colocan EXACTAMENTE las mismas piezas.
+    `b_unplaced` y `ga_unplaced` son los identificadores de las piezas sin
+    colocar de cada plan; si sólo se conoce el número (`b_unplaced` entero, uso
+    antiguo) se compara el conteo.
     """
+    if isinstance(b_unplaced, int):
+        n_b, ids_b = b_unplaced, None
+    else:
+        ids_b = {tuple(x) if isinstance(x, list) else x for x in b_unplaced}
+        n_b = len(ids_b)
+    ids_a = None if ga_unplaced is None else {tuple(x) if isinstance(x, list) else x for x in ga_unplaced}
     a = sum(s["area"] for s in b_sheets)
     scrap = sum(s["area_merma"] for s in b_sheets)
     base = {
@@ -390,16 +413,34 @@ def compare_baseline(m: dict, b_sheets: list[dict], b_unplaced: int) -> dict:
         "aprovechamiento": pct(sum(s["area_piezas"] for s in b_sheets), a),
         "merma_neta": pct(scrap, a),
         "pct_retazos": pct(sum(s["area_retazos"] for s in b_sheets), a),
-        "piezas_sin_colocar": b_unplaced,
+        "piezas_sin_colocar": n_b,
     }
-    comparable = (b_unplaced == m["piezas_pendientes"] and m["total_hojas"] > 0 and len(b_sheets) > 0)
-    out = {"baseline": base, "comparable": comparable,
-           "motivo_no_comparable": "" if comparable else (
-               "Sin hojas en alguno de los dos planes" if not (m["total_hojas"] and b_sheets)
-               else "El baseline y el AG no colocan el mismo número de piezas"),
+    same_count = n_b == m["piezas_pendientes"]
+    same_pieces = same_count if (ids_a is None or ids_b is None) else ids_a == ids_b
+    has_sheets = bool(m["total_hojas"] > 0 and len(b_sheets) > 0)
+    comparable = same_pieces and has_sheets
+    if not has_sheets:
+        motivo = "Sin hojas en alguno de los dos planes"
+    elif not same_count:
+        motivo = "El baseline y el AG no colocan el mismo número de piezas"
+    elif not same_pieces:
+        motivo = ("El baseline y el AG colocan el mismo número de piezas, pero no las mismas piezas "
+                  "(quedan sin colocar piezas distintas)")
+    else:
+        motivo = ""
+    out = {"baseline": base, "comparable": comparable, "mismas_piezas": same_pieces,
+           "criterio_retazos": "comun",
+           "motivo_no_comparable": motivo,
            "diferencia_pp": None, "reduccion_relativa": None,
-           "reduccion_relativa_area": None}
+           "reduccion_relativa_area": None,
+           # Material: la merma neta sola no basta (un plan que abre más hojas
+           # puede tener poca merma y muchos retazos). Se reportan también.
+           "diferencia_aprovechamiento_pp": None, "diferencia_area_material": None}
     if comparable:
+        if m.get("aprovechamiento") is not None and base["aprovechamiento"] is not None:
+            out["diferencia_aprovechamiento_pp"] = m["aprovechamiento"] - base["aprovechamiento"]
+        if m.get("area_material") is not None:
+            out["diferencia_area_material"] = a - m["area_material"]
         mb, ma = base["merma_neta"], m["merma_neta"]
         out["diferencia_pp"] = mb - ma
         out["reduccion_relativa"] = (mb - ma) / mb * 100 if mb > 0 else None

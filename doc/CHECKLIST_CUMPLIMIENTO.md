@@ -143,3 +143,17 @@ Marcas: [x] hecho y comprobado · [~] hecho en parte o con evidencia limitada ·
 - [x] 4. Caso pequeño verificable de forma independiente y demo reproducible.
 - [~] 5. Documentar y preparar maqueta, ensayo y plan de cinco roles (documentado; la construcción y el ensayo los hace el equipo).
 - [x] 6. Separar limitaciones industriales y tareas físicas pendientes de lo demostrado.
+
+## C. Revisión del 1 de diciembre de 2026 (corrección de la comparación y muestra del cuaderno)
+
+- [x] Clasificación de retazos común al AG y al baseline, sin mover piezas (`backend/cortes/retazos.py`); métodos de acomodo independientes.
+- [x] Regresión: un mismo acomodo da las mismas áreas y porcentajes con cualquier método; caso conocido 119 691 mm² recuperado (`tests/test_retazos_comunes.py`).
+- [x] Comparaciones parciales exigen las mismas piezas, no sólo el mismo número.
+- [x] Botón **Cargar muestra del cuaderno** en base separada; no optimiza, no confirma, no descuenta, no duplica; mensaje "Muestra cargada. Pulsa Optimizar" (`tests/test_muestra_cuaderno.py`).
+- [x] Modelo del cuaderno con cuentas y figura (`MODELO_CUADERNO.md`, `figuras/modelo_cuaderno.png`).
+- [x] Guía de estudio y exposición con guion de cinco integrantes (`GUIA_ESTUDIO_Y_EXPOSICION.md`).
+- [x] Reporte técnico central (`REPORTE_TECNICO.md`); manual, matriz, guion y plan actualizados; `frontend/dist` recompilado.
+- [ ] Optimizar la muestra en vivo y anotar resultados (lo hace el equipo en la exposición).
+- [ ] Dibujo físico, fotografías con regla y mediciones (equipo).
+- [ ] Piloto industrial, histórico de merma y aprobación de operarios (SprintWindow).
+

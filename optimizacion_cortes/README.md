@@ -69,6 +69,8 @@ backend/
     ga.py             algoritmo genético (OX/PMX, swap/inversión/rotación, torneo + elitismo)
     optimizer.py      particionado por material, métricas, adherencia global y secuencia de corte
     baseline.py       acomodo de referencia por franjas para comparar la merma
+    retazos.py        clasificación de retazos COMÚN al AG y al baseline (RN-06)
+    muestra.py        datos y carga de la muestra del cuaderno (sólo base demo_cuaderno*.db)
     validate.py       validación geométrica (solapes, kerf, veta, retazos, guillotina)
     validacion.py     validación estricta de números (sin NaN, infinitos ni fracciones truncadas)
     render.py         planos PNG, plantilla 1:1 y ZIP
@@ -80,6 +82,7 @@ frontend/
   src/                interfaz en React (Planeación, Inventario, Historial, Despiece, Parámetros)
   public/             index.html y estilos
 demo/                 caso maestro, escenarios y verificador independiente
+                      (la muestra del cuaderno se carga desde la interfaz: python app.py --demo)
 doc/
   proyecto.md / .pdf  ERS v1.0
   DECISIONES.md       decisiones de diseño (pendientes de validar con el cliente)

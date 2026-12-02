@@ -1,5 +1,7 @@
 # Pruebas que se pueden repetir frente al profesor
 
+Desde el 1 de diciembre de 2026 la demostración principal usa la **muestra del cuaderno** (prueba k, al final). Las pruebas a) a j) usan el caso maestro y siguen siendo válidas.
+
 Cada prueba tiene datos, comandos o pasos de interfaz y el resultado esperado. Los esperados no salen solo del mismo algoritmo que produce el plan: el caso maestro se calcula a mano y con un verificador que no usa el motor; las políticas de hoja se comparan con una enumeración exacta independiente; el baseline usa un algoritmo de acomodo distinto.
 
 Preparación (una vez, con el entorno del backend activado, desde la raíz del repositorio):
@@ -144,3 +146,19 @@ Protocolo con una persona que no conozca el programa:
 | Descargar planos | 1 clic en **3 Descargar planos (.zip)** (el navegador puede pedir dónde guardar) | | |
 
 Conclusión honesta: dentro de la aplicación son 3 clics; el diálogo de archivos del sistema operativo agrega 1 o 2 interacciones que no controla la aplicación. Que los botones estén numerados no prueba usabilidad: hace falta este registro con al menos una persona externa. Pendiente de realizar.
+
+## k) Muestra del cuaderno: cargar sin optimizar y comparar con el mismo criterio
+
+Preparación: `cd optimizacion_cortes/backend` y `python app.py --demo`.
+
+| Paso | Acción | Esperado |
+|---|---|---|
+| 1 | Planeación → **Cargar muestra del cuaderno** | "Muestra cargada. Pulsa Optimizar"; cola MUESTRA-01 (2 piezas) y MUESTRA-02 (1); "Aún no hay una simulación"; Historial vacío |
+| 2 | Inventario | MUESTRA-CUADERNO 240 × 160 × 1 mm, Blanco / Liso, sin veta, cantidad 1 |
+| 3 | Pulsar otra vez **Cargar muestra del cuaderno** | mismos registros, sin duplicados |
+| 4 | Arrancar sin `--demo` (base real) | el botón aparece deshabilitado con la explicación; la API responde 403 y no escribe |
+| 5 | **Optimizar** (a mano, en la exposición) | resultados reales; comparar con la referencia a mano de `MODELO_CUADERNO.md` |
+| 6 | Comparación con el baseline | ambos planes con el mismo criterio de retazos; "comparable" sólo si colocan las mismas piezas |
+
+Automático (bases temporales): `python -m pytest tests/test_muestra_cuaderno.py tests/test_retazos_comunes.py -v` → 24 pruebas.
+

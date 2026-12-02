@@ -1,5 +1,7 @@
 # Corrección RN-06: retazos que se reportaban como merma (modo guillotina)
 
+> **Actualización del 1 de diciembre de 2026.** La consolidación descrita aquí se reemplazó por una clasificación **común** al AG y al baseline (`backend/cortes/retazos.py`), que depende sólo de la geometría final. El plan final ya no se vuelve a decodificar: se reclasifica. Motivo y evidencia: [`REPORTE_TECNICO.md`](REPORTE_TECNICO.md) §5. Los números de este documento se midieron con la versión del 30 de noviembre y se conservan como registro.
+
 Fecha: 30 de noviembre de 2026 · Equipo de prueba: Linux, Python 3.13 · Evidencia en [`evidencia/correccion_rn06/`](evidencia/correccion_rn06/)
 
 ## 1. El defecto

@@ -18,14 +18,23 @@ Imita una práctica manual sencilla de "corte por franjas" (anaquel o shelf):
 - Todo patrón por franjas es cortable en guillotina (dos etapas).
 
 Este código NO reutiliza los decodificadores de packing.py: se escribió aparte
-para que la comparación no dependa del mismo algoritmo. Las hojas resultantes
-se validan con validate.check_layout antes de usarse.
+para que la comparación no dependa del mismo algoritmo. Lo único compartido es
+lo POSTERIOR al acomodo: la clasificación de sobrantes en retazo o merma
+(retazos.classify_offcuts, idéntica para el AG y el baseline) y la validación
+geométrica (validate.check_layout).
+
+Corrección del 1 de diciembre de 2026: antes el baseline clasificaba sus
+sobrantes con una regla propia (el hueco encima de cada pieza dentro de su
+franja y el resto a la derecha de cada franja, por separado). Huecos cortables
+que abarcan varias piezas de la franja quedaban como merma, mientras que el
+plan del AG sí los consolidaba. Eso inflaba la reducción de merma mostrada.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
-from .packing import EPS, PackParams, Placement, Rect, SheetLayout, SheetUnit, _qualifies
+from .packing import EPS, PackParams, Placement, SheetLayout, SheetUnit
+from .retazos import reclassify
 
 BASELINE_LABEL = ("Baseline didáctico por franjas (orden de cola, sin optimizar). "
                   "No es el histórico real de corte manual.")
@@ -36,7 +45,6 @@ class _Shelf:
     y: float  # coordenada inflada (relativa al inicio del área de colocación)
     h: float  # altura inflada de la franja
     x: float = 0.0  # cursor inflado
-    items: list = field(default_factory=list)  # (x, w_inflado, h_inflado)
 
 
 class _ShelfSheet:
@@ -75,31 +83,7 @@ class _ShelfSheet:
     def _put(self, s: _Shelf, idx, pw, ph, rot):
         e = self.p.edge
         self.layout.placements.append(Placement(idx, s.x + e, s.y + e, pw, ph, rot))
-        s.items.append((s.x, pw + self.p.kerf, ph + self.p.kerf))
         s.x += pw + self.p.kerf
-
-    def offcuts(self) -> list[Rect]:
-        """Sobrantes rectangulares disjuntos que califican como retazo (RN-06):
-        encima de cada pieza dentro de su franja, a la derecha de cada franja y
-        la banda superior completa. Cada uno respeta el kerf respecto a sus
-        vecinos porque se mide en coordenadas infladas."""
-        p, k, e = self.p, self.p.kerf, self.p.edge
-        free = []
-        for s in self.shelves:
-            for x, iw, ih in s.items:
-                if s.h - ih > EPS:
-                    free.append((x, s.y + ih, iw, s.h - ih))
-            if self.Wb - s.x > EPS:
-                free.append((s.x, s.y, self.Wb - s.x, s.h))
-        top = self._top()
-        if self.Hb - top > EPS:
-            free.append((0.0, top, self.Wb, self.Hb - top))
-        out = []
-        for fx, fy, fw, fh in free:
-            rw, rh = fw - k, fh - k
-            if rw > EPS and rh > EPS and _qualifies(rw, rh, p):
-                out.append(Rect(fx + e, fy + e, rw, rh))
-        return out
 
 
 def shelf_pack(items, units: list[SheetUnit], p: PackParams):
@@ -124,6 +108,7 @@ def shelf_pack(items, units: list[SheetUnit], p: PackParams):
                 break
         if not placed:
             unplaced.append(idx)
-    for s in open_:
-        s.layout.offcuts = s.offcuts()
-    return [s.layout for s in open_], unplaced
+    # RN-06: los sobrantes se clasifican con la MISMA función que el plan del
+    # AG (retazos.classify_offcuts); sólo depende de la geometría final.
+    layouts = reclassify([s.layout for s in open_], p)
+    return layouts, unplaced

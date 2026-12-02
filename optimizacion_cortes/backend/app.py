@@ -16,7 +16,7 @@ from functools import wraps
 from flask import Flask, abort, jsonify, request, send_file, send_from_directory
 from PIL import Image
 
-from cortes import db
+from cortes import db, muestra
 from cortes.despiece import FormulaError, explode, validate_tipo
 from cortes.importer import ImportFormatError, read_table, template, validate_lots, validate_orders
 from cortes.optimizer import OptimizationError, optimize
@@ -86,7 +86,19 @@ def create_app(db_path: str | None = None) -> Flask:
                 (SELECT COALESCE(SUM(cantidad),0) FROM lotes WHERE es_retazo=0) AS hojas,
                 (SELECT COALESCE(SUM(cantidad),0) FROM lotes WHERE es_retazo=1) AS retazos,
                 (SELECT COUNT(*) FROM ordenes WHERE estado='pendiente') AS ordenes""").fetchone()
-            return jsonify(dict(r))
+            return jsonify({**dict(r), "base": os.path.basename(db_path),
+                            "demo_cuaderno": muestra.es_base_demo(db_path)})
+
+    # ------------------------------------- muestra del cuaderno (demostración)
+    @app.post("/api/demo/muestra-cuaderno")
+    def cargar_muestra():
+        """Carga inventario, pedidos y parámetros de la muestra. NO optimiza, NO
+        confirma y NO descuenta inventario. Sólo en la base demo_cuaderno*.db."""
+        with lock:
+            try:
+                return jsonify(muestra.cargar(con, db_path))
+            except muestra.BaseNoPermitida as e:
+                return err(str(e), 403, base=os.path.basename(db_path))
 
     @app.post("/api/admin/verificar")
     def verificar_admin():
@@ -767,11 +779,20 @@ def create_app(db_path: str | None = None) -> Flask:
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description="Servidor del Sistema de Optimización de Corte")
     ap.add_argument("--db", help="archivo SQLite (por defecto SPRINTWINDOW_DB o backend/data/cortes.db)")
+    ap.add_argument("--demo", action="store_true",
+                    help="usa la base de demostración separada backend/data/demo_cuaderno.db "
+                         "(habilita 'Cargar muestra del cuaderno'; no toca cortes.db)")
     ap.add_argument("--port", type=int, default=int(os.environ.get("PORT", 5000)))
     ap.add_argument("--host", default=os.environ.get("HOST", "127.0.0.1"),
                     help="use 0.0.0.0 para abrirlo desde otros equipos de la red")
     a = ap.parse_args()
+    if a.demo:
+        if a.db and not muestra.es_base_demo(a.db):
+            ap.error("--demo sólo admite una base llamada demo_cuaderno*.db")
+        a.db = a.db or os.path.join(BASE, "data", muestra.DEMO_FILENAME)
     application = create_app(a.db)
     print(f"Base de datos: {os.path.abspath(a.db or os.environ.get('SPRINTWINDOW_DB', os.path.join(BASE, 'data', 'cortes.db')))}")
+    if a.demo:
+        print("MODO DEMOSTRACIÓN: base separada; la base real cortes.db no se usa.")
     print(f"Abra http://localhost:{a.port}  (Ctrl+C para detener)")
     application.run(host=a.host, port=a.port, debug=False, threaded=True)

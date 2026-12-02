@@ -43,6 +43,8 @@ main { padding: 20px 24px 60px; max-width: 1600px; margin: 0 auto; }
 
 .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
 .card + .card { margin-top: 16px; }
+.demo-card { border: 2px solid var(--navy); }
+.demo-card code { background: #eef2f6; padding: 1px 5px; border-radius: 4px; }
 .card h2 { font-size: 18px; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
 .card h3 { font-size: 16px; margin: 16px 0 8px; }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }

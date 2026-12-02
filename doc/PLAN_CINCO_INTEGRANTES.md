@@ -78,20 +78,34 @@ Estados: Hecho (con evidencia en el repositorio), Pendiente, En curso.
 | 7.1 | Llegar 20 min antes, correr `preparar_demo.py` y abrir la página | 5 | 3 | 6.x | 20 min | | pantalla de Planeación con 3 órdenes | Pendiente |
 | 7.2 | Exposición según `GUION_DEMOSTRACION.md` | todos | 1 | 7.1 | 20 min | | | Pendiente |
 
-## Bloques de exposición
+## 8. Muestra del cuaderno (agregado el 1 de diciembre de 2026)
+
+| # | Tarea | Resp. | Revisor | Depende de | Duración | Entregable | Criterio de listo | Estado |
+|---|---|---|---|---|---|---|---|---|
+| 8.1 | Corrección de la comparación AG vs. baseline (criterio común de retazos, mismas piezas) | agente | 2 | | | `backend/cortes/retazos.py`, `tests/test_retazos_comunes.py`, `REPORTE_TECNICO.md` §5 | pruebas pasan; medición en `evidencia/correccion_comparacion/` | Hecho (falta revisión del integrante 2) |
+| 8.2 | Botón **Cargar muestra del cuaderno** en base separada | agente | 3 | | | `backend/cortes/muestra.py`, `app.py --demo`, `Planeacion.jsx`, `tests/test_muestra_cuaderno.py` | carga sin optimizar; no duplica; base real intacta | Hecho (falta revisión del integrante 3) |
+| 8.3 | Revisar que `python app.py --demo` y el botón funcionan en el equipo de cada integrante | 3 | 4 | 1.5 | 15 min c/u | captura de "Muestra cargada. Pulsa Optimizar" | los 5 equipos lo logran | Pendiente |
+| 8.4 | Dibujar el modelo del cuaderno según `MODELO_CUADERNO.md` | 2 | 5 | | 1 h | dibujo en cuaderno | medidas dentro de ± 1 mm | Pendiente |
+| 8.5 | Fotografiar el dibujo con la regla visible y llenar la tabla de mediciones | 5 | 1 | 8.4 | 30 min | fotos y tabla §5 llena | dos personas firman la tabla | Pendiente |
+| 8.6 | Estudiar `GUIA_ESTUDIO_Y_EXPOSICION.md`; cada quien responde 3 preguntas de la §9 sin leer | todos | 1 | | 1 h | | respuestas correctas | Pendiente |
+| 8.7 | Ensayo cronometrado del guion nuevo (empieza con **Cargar muestra del cuaderno**; **Optimizar** se pulsa a mano) | todos | 1 | 8.3–8.6 | 1 h | tiempos por bloque | total ≤ 20 min | Pendiente |
+| 8.8 | Después de la exposición: anotar los resultados reales en `REPORTE_TECNICO.md` §7.3 | 4 | 1 | exposición | 15 min | tabla llena | valores copiados de la pantalla | Pendiente |
+
+## Bloques de exposición (guion vigente, muestra del cuaderno)
 
 | Bloque | Integrante | Duración | Contenido |
 |---|---|---|---|
-| 1 | 1 | 3 min | problema de SprintWindow, qué pide la ERS, qué se demostrará hoy y qué no (piloto, KPI históricos, fórmulas reales) |
-| 2 | 2 | 4 min | cómo decide el motor: material, veta, kerf, refilado, AG y por qué no se promete el óptimo; cálculo a mano del caso maestro |
-| 3 | 4 | 4 min | demostración en vivo: Optimizar, métricas, cuentas verificables, planos y plantilla 1:1 |
-| 4 | 5 | 4 min | maqueta: cómo se cortó, tabla mano-web-medición, retazo reutilizado en C-0002 |
-| 5 | 3 | 3 min | integridad: plan vacío, plan obsoleto, doble confirmación, entradas inválidas; pruebas automáticas |
-| Cierre | 1 | 2 min | evidencia frente a pendientes; preguntas |
+| 1. Problema y requisitos | 1 | 3 min | SprintWindow, entradas, RN-01 a RN-06, salidas; qué se demuestra hoy y qué no |
+| 2. Dibujo y cálculos | 2 | 4 min | dibujo del cuaderno con regla; 384 = 244 + 54.76 + 85.24 cm²; conversión cm/mm; no contar dos veces kerf ni refilado |
+| 3. Algoritmos | 3 | 4 min | AG (cromosoma, aptitud, torneo, elitismo, cruces, mutaciones, parada) y baseline por franjas |
+| 4. Demostración de la página | 4 | 5 min | **Cargar muestra del cuaderno** → revisar datos → **Optimizar** a mano → cuentas exactas → plano |
+| 5. Comparación, conclusiones y limitaciones | 5 | 4 min | AG vs. baseline con criterio común; pueden empatar; pendientes (histórico, piloto de dos semanas, operarios) |
+
+Los bloques del caso maestro (versión del 30 de noviembre) quedan en el historial de git y en el anexo de `GUION_DEMOSTRACION.md`.
 
 ## Preguntas probables del profesor
 
-Todos deben poder responderlas:
+Para la muestra del cuaderno, usar la lista de [`GUIA_ESTUDIO_Y_EXPOSICION.md`](GUIA_ESTUDIO_Y_EXPOSICION.md) §9. Las siguientes son del caso maestro de la maqueta. Todos deben poder responderlas:
 
 1. ¿Por qué el aprovechamiento es 63 % y no más? (Las piezas no llenan las hojas; con una hoja por material no se puede usar menos material: es el mínimo para este inventario. El resto es merma por refilado, kerf y sobrantes chicos, más un retazo de 74 × 74.)
 2. ¿El algoritmo genético encuentra el óptimo? (No lo garantiza. En casos pequeños coincidió con una enumeración exacta; en grandes solo se compara con el baseline.)

@@ -9,6 +9,15 @@ Documentos relacionados:
 - [`doc/proyecto.pdf`](doc/proyecto.pdf) / [`doc/proyecto.md`](doc/proyecto.md): especificación de requerimientos (ERS v1.0).
 - [`optimizacion_cortes/doc/DECISIONES.md`](optimizacion_cortes/doc/DECISIONES.md): cómo se interpretaron los puntos que la ERS dejó abiertos (pendiente de validar con el cliente).
 
+Para estudiar y presentar (1 de diciembre de 2026):
+
+| Documento | Para qué sirve |
+|---|---|
+| [`doc/GUIA_ESTUDIO_Y_EXPOSICION.md`](doc/GUIA_ESTUDIO_Y_EXPOSICION.md) | **guía de estudio**: problema, pantallas, merma vs. retazos, algoritmos, comparación, preguntas probables y guion de cinco integrantes |
+| [`doc/REPORTE_TECNICO.md`](doc/REPORTE_TECNICO.md) | **reporte técnico central**: arquitectura, algoritmos, aptitud vs. PDF, corrección de la comparación, muestra, requisitos y pendientes |
+| [`doc/MODELO_CUADERNO.md`](doc/MODELO_CUADERNO.md) | cómo dibujar la muestra del cuaderno y desarrollo de sus cuentas ([figura](doc/figuras/modelo_cuaderno.png)) |
+| [`doc/evidencia/correccion_comparacion/`](doc/evidencia/correccion_comparacion/) | medición antes/después de la comparación justa y salida de las pruebas |
+
 Documentación de la revisión del 30 de noviembre de 2026:
 
 | Documento | Para qué sirve |
@@ -64,6 +73,8 @@ La ruta corta pide tres clics dentro de la aplicación: **Importar órdenes**, *
 
 Es la pantalla principal y tiene dos columnas.
 
+Arriba a la izquierda está la tarjeta **Demostración** con el botón **Cargar muestra del cuaderno**. Sólo funciona si el servidor se inició con `python app.py --demo` (base separada `data/demo_cuaderno.db`): carga inventario, pedidos y parámetros de la muestra, muestra "Muestra cargada. Pulsa Optimizar" y **no** optimiza, confirma ni descuenta inventario. Repetirla no duplica registros. Con cualquier otra base aparece deshabilitado.
+
 La columna izquierda es la cola de producción. Cada orden muestra su posición, número, cliente, tipo de persiana, material y cuántas piezas le faltan. Desde aquí se puede:
 
 - importar órdenes desde .csv o .xlsx (el servidor valida el archivo completo y solo lo carga si no tiene errores);
@@ -76,7 +87,7 @@ Al reordenar, el sistema corre una simulación rápida de 5 segundos y muestra c
 La columna derecha muestra la última corrida:
 
 - métricas: hojas nuevas consumidas, retazos reutilizados, aprovechamiento global, merma neta, área que queda en retazos, órdenes cubiertas, piezas colocadas, órdenes pendientes por falta de material, adherencia a la cola (sobre la secuencia final de hojas) y costo estimado de la merma;
-- cuentas verificables por hoja (áreas en mm² sin redondear y reporte CSV) y una comparación con un acomodo de referencia (baseline);
+- cuentas verificables por hoja (áreas en mm² sin redondear y reporte CSV) y una comparación con un acomodo de referencia (baseline) que usa el mismo criterio de retazos y sólo se calcula si ambos colocan las mismas piezas;
 - miniaturas de los planos en el orden en que deben cortarse; al hacer clic se ve el plano completo;
 - una tabla por material con piezas, hojas, si se permitió rotar, generaciones, motivo de parada y una gráfica de cómo mejoró la solución;
 - una tabla por orden con piezas colocadas contra requeridas y cuántas posiciones se atrasó;
@@ -131,7 +142,7 @@ Una solución (cromosoma) es una lista con todas las piezas en cierto orden. Cad
 
 Recorre la lista y coloca cada pieza en la primera hoja abierta donde quepa. Si no cabe en ninguna, abre otra hoja: primero el retazo más pequeño que la aloje y, si no hay, una hoja nueva. Con la opción por defecto ("ambas") cada solución se prueba abriendo primero la hoja más grande y también la más pequeña que sirva, y se conserva la mejor; en casos pequeños comparados contra una enumeración exacta, esto alcanzó el mínimo de material en 10 de 10 (ver `doc/FIDELIDAD_MOTOR_ERS.md`). Tiene dos modos de colocación:
 
-- **Guillotina** (sierra seccionadora): divide el espacio libre en rectángulos que no se traslapan y cada corte va de borde a borde. Elige el rectángulo libre que deja menos sobrante y corta por el lado que deja el retazo más grande. En el plan final, los huecos que quedaron repartidos en varios rectángulos libres se juntan en un retazo si se pueden sacar con cortes de borde a borde (ver `doc/CORRECCION_RN06_RETAZOS.md`).
+- **Guillotina** (sierra seccionadora): divide el espacio libre en rectángulos que no se traslapan y cada corte va de borde a borde. Elige el rectángulo libre que deja menos sobrante y corta por el lado que deja el retazo más grande. En el plan final, los sobrantes se clasifican con una función común al AG y al baseline (`cortes/retazos.py`), que sólo mira la geometría: junta huecos repartidos en un retazo si se pueden sacar con cortes de borde a borde y nunca mueve piezas (ver `doc/REPORTE_TECNICO.md` §5).
 - **Anidamiento libre** (router CNC): MaxRects con la regla *bottom-left*, que coloca cada pieza lo más abajo y a la izquierda posible.
 
 El kerf se respeta "inflando" cada pieza: una pieza de 500 × 300 con kerf de 3 mm ocupa 503 × 303 dentro de un área útil que también crece 3 mm. Así, entre dos piezas siempre quedan al menos 3 mm. Con separación de refilado "adicional" (por defecto) la primera pieza empieza a refilado + kerf del borde.
@@ -178,7 +189,7 @@ Antes de guardar la corrida, cada hoja pasa por una validación geométrica: nin
 | RN-03 Kerf | Deja la separación configurada entre piezas y, por defecto, también entre la línea de refilado y la primera pieza |
 | RN-04 Cola | Penaliza atrasar órdenes; permite agruparlas dentro de la ventana de tolerancia |
 | RN-05 Tipo de corte | Guillotina o anidamiento libre, según el parámetro |
-| RN-06 Retazos | Marca como retazo recuperable todo sobrante que mida al menos L_min × A_min (300 × 150 mm por defecto); en guillotina también junta huecos repartidos en varios rectángulos libres, siempre que se puedan sacar con cortes de borde a borde |
+| RN-06 Retazos | Marca como retazo recuperable todo sobrante que mida al menos L_min × A_min (300 × 150 mm por defecto); en guillotina también junta huecos repartidos, siempre que se puedan sacar con cortes de borde a borde. El AG y el baseline usan la misma clasificación |
 
 ---
 
@@ -249,7 +260,16 @@ Con el servidor corriendo, abre **http://localhost:5000**. Para detenerlo, `Ctrl
 | `SPRINTWINDOW_DB` | Archivo de la base de datos SQLite | `optimizacion_cortes/backend/data/cortes.db` |
 | `SPRINTWINDOW_ADMIN_PIN` | PIN de Parámetros y Despiece | `1234` |
 
-### Base de demostración (no toca la base real)
+### Muestra del cuaderno (demostración frente al profesor)
+
+```bash
+cd optimizacion_cortes/backend
+python app.py --demo        # base separada data/demo_cuaderno.db; no abre cortes.db
+```
+
+En la página: **Cargar muestra del cuaderno** → "Muestra cargada. Pulsa Optimizar" → pulsar **Optimizar** a mano. Pasos completos en [`doc/GUIA_ESTUDIO_Y_EXPOSICION.md`](doc/GUIA_ESTUDIO_Y_EXPOSICION.md) §11.
+
+### Base de demostración del caso maestro (no toca la base real)
 
 ```bash
 python optimizacion_cortes/demo/preparar_demo.py          # crea o reinicia data/demo.db con el caso maestro
@@ -311,7 +331,8 @@ El backend expone una API JSON en `/api`. La interfaz solo usa estas rutas, así
 
 | Método | Ruta | Descripción |
 |---|---|---|
-| GET | `/api/estado` | Hojas, retazos y órdenes pendientes |
+| GET | `/api/estado` | Hojas, retazos y órdenes pendientes; nombre de la base y si es la de demostración (`demo_cuaderno`) |
+| POST | `/api/demo/muestra-cuaderno` | Carga la muestra del cuaderno (sin optimizar). Sólo en bases `demo_cuaderno*.db`; en otra, 403 sin cambios |
 | GET / POST | `/api/lotes` | Listar (`?retazos=0/1`) o crear lotes |
 | PUT / DELETE | `/api/lotes/<id>` | Editar o borrar un lote |
 | POST | `/api/lotes/importar` | Carga masiva (`archivo`, `confirmar=0/1`) |
@@ -342,7 +363,7 @@ Las rutas protegidas esperan el encabezado `X-Admin-Pin`.
 
 ```bash
 cd optimizacion_cortes/backend
-python -m pytest                 # 105 pruebas, incluidas las de rendimiento (~1 min)
+python -m pytest                 # 129 pruebas, incluidas las de rendimiento (~1 min)
 python -m pytest -m "not slow"   # sin las de rendimiento
 ```
 
@@ -356,11 +377,13 @@ Qué revisan:
 - planes vacíos (N/A, sin confirmar ni exportar), cambios durante el cálculo, planes obsoletos y doble confirmación;
 - entradas inválidas (fracciones, NaN, infinito, booleanos, semilla) en formularios, API, CSV, XLSX y fórmulas, sin cambios parciales;
 - identidad de áreas por hoja y global, reporte CSV y baseline;
+- comparación justa: un mismo acomodo da las mismas áreas con el AG o el baseline, caso conocido de 119 691 mm², comparaciones parciales con las mismas piezas (`test_retazos_comunes.py`);
+- muestra del cuaderno: carga sin corridas ni optimizador, sin duplicados, sólo en la base de demostración y sin tocar otras bases (`test_muestra_cuaderno.py`);
 - rendimiento: 200 piezas y 50 hojas en 30 s o menos con 1 y con 4 materiales;
 - el caso maestro: igual a la corrida congelada con varias semillas y aprobado por el verificador independiente;
 - la API completa: altas, importación con errores, despiece y seguridad de fórmulas, orden de la cola, PIN, planos PNG (≥ 1920 × 1080 y DPI), plantilla 1:1, ZIP y confirmación.
 
-Escenarios de demostración y mediciones: `optimizacion_cortes/demo/escenarios/ejecutar_escenarios.py`, `optimizacion_cortes/demo/verificar_caso_maestro.py`, `optimizacion_cortes/backend/scripts/medir_rendimiento.py`, `scripts/comparar_politicas.py` y `scripts/medir_retazos_rn06.py` (ver [`doc/PRUEBAS_DEMOSTRACION.md`](doc/PRUEBAS_DEMOSTRACION.md)).
+Escenarios de demostración y mediciones: `optimizacion_cortes/demo/escenarios/ejecutar_escenarios.py`, `optimizacion_cortes/demo/verificar_caso_maestro.py`, `optimizacion_cortes/backend/scripts/medir_rendimiento.py`, `scripts/comparar_politicas.py`, `scripts/medir_retazos_rn06.py` y `scripts/medir_comparacion_justa.py` (ver [`doc/PRUEBAS_DEMOSTRACION.md`](doc/PRUEBAS_DEMOSTRACION.md)).
 
 ---
 
@@ -378,13 +401,15 @@ optimizacion_cortes/
       ga.py             algoritmo genético
       optimizer.py      separación por material, métricas, adherencia global y secuencia de corte
       baseline.py       acomodo de referencia por franjas (independiente del decodificador)
+      retazos.py        clasificación de retazos común al AG y al baseline (RN-06)
+      muestra.py        muestra del cuaderno (sólo base demo_cuaderno*.db)
       validate.py       validación geométrica
       validacion.py     validación estricta de números de entrada
       render.py         planos PNG, plantilla 1:1 y ZIP
       despiece.py       reglas de despiece y evaluador de fórmulas
       importer.py       lectura y validación de .csv/.xlsx
       db.py             esquema SQLite, migraciones, revisión y huella de entradas
-    scripts/            rendimiento, comparación de políticas y referencia exacta
+    scripts/            rendimiento, comparación de políticas, referencia exacta y comparación justa
     tests/              pruebas (pytest)
   frontend/
     src/                interfaz en React
@@ -415,7 +440,7 @@ La matriz completa, con estado estricto, evidencia, brechas y criterios de acept
 - El algoritmo genético no garantiza el óptimo global.
 - La aptitud por defecto no es la fórmula literal de la ERS (hay un modo literal); pesos y forma los debe validar Ingeniería.
 - Con varios materiales y w2 = 0.5 la adherencia puede quedar por debajo del 95 % del KPI 3; se calibra con w2.
-- La reducción de merma del 12 al 18 % (KPI 1), la aprobación de operarios y el piloto de dos semanas no se han medido.
+- La reducción de merma del 12 al 18 % (KPI 1), la aprobación de operarios y el piloto de dos semanas no se han medido. La comparación con el baseline y la demostración escolar no los sustituyen.
 - El PIN de administrador es un control básico. No hay usuarios ni roles.
 - SQLite y una sola optimización a la vez: está pensado para una planta con pocos usuarios simultáneos.
 - El motor trabaja con piezas rectangulares; no acomoda formas irregulares.
@@ -435,5 +460,6 @@ La matriz completa, con estado estricto, evidencia, brechas y criterios de acept
 | "Ya hay una optimización en curso" | Espera a que termine la anterior (máximo el tiempo límite configurado) |
 | "La corrida está obsoleta" o "el plan es obsoleto" al confirmar | Cambió algo después de simular; vuelve a pulsar Optimizar |
 | "Los datos de entrada … cambiaron mientras se calculaba" | Alguien editó inventario, cola o parámetros durante el cálculo; vuelve a pulsar Optimizar |
+| Botón **Cargar muestra del cuaderno** deshabilitado | El servidor no usa la base de demostración; arranca con `python app.py --demo` |
 | "Sin solución material" y porcentajes N/A | No se colocó ninguna pieza: no hay hojas de ese material o no caben |
 | Una orden queda "pendiente por falta de stock" | No hay hojas de ese color, textura y espesor, o no alcanzan. Revisa el inventario |

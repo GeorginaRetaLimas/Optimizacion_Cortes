@@ -57,12 +57,14 @@ El hallazgo 2 no se reprodujo antes de corregir con un experimento propio: se to
 | Comprobación | Comando (desde la raíz) | Resultado |
 |---|---|---|
 | Pruebas automáticas completas | `cd optimizacion_cortes/backend && python -m pytest -v` | 99 passed in 62.28 s (`mediciones/pytest_completo.txt`); tras la corrección RN-06: 105 passed in 48.57 s (`correccion_rn06/salida_pruebas.txt`) |
-| Escenarios b) a i) | `python optimizacion_cortes/demo/escenarios/ejecutar_escenarios.py` | 32 de 32 (`mediciones/escenarios.txt`) |
+| Pruebas tras la revisión del 1 dic (comparación justa y muestra) | `cd optimizacion_cortes/backend && python -m pytest -v` | 129 passed in 68.09 s (`correccion_comparacion/pytest_completo.txt`) |
+| Escenarios b) a i) | `python optimizacion_cortes/demo/escenarios/ejecutar_escenarios.py` | 32 de 32 (`mediciones/escenarios.txt`); repetido el 1 dic: 32 de 32 |
 | Caso maestro igual al congelado | `python optimizacion_cortes/demo/preparar_demo.py --verificar` | C-0001 y C-0002 IGUAL |
 | Verificador independiente | `python optimizacion_cortes/demo/verificar_caso_maestro.py` | 54 comparaciones correctas; 20 mediciones físicas PENDIENTES |
 | Políticas de hoja vs. enumeración exacta | `cd optimizacion_cortes/backend && python scripts/comparar_politicas.py` | ambas 10/10, menor_area 8/10, mayor_area 2/10 |
 | Rendimiento RNF-01 | `cd optimizacion_cortes/backend && python scripts/medir_rendimiento.py` | 1, 2 y 4 materiales en 25.18, 22.40 y 22.55 s; API 18.97 s |
-| Compilación de la interfaz | `cd optimizacion_cortes/frontend && npm install && npm run build` | `dist/app.js 273.0kb`, sin errores |
+| Compilación de la interfaz | `cd optimizacion_cortes/frontend && npm install && npm run build` | `dist/app.js 273.0kb`, sin errores; 1 dic: recompilado sin errores |
+| Comparación justa AG vs. baseline | `cd optimizacion_cortes/backend && python scripts/medir_comparacion_justa.py` | `correccion_comparacion/medicion.md` (1 dic) |
 | Protección de la demo | `preparar_demo.py --db .../cortes.db` y `--db /tmp/x.db` | ambos rechazados con mensaje |
 | `seed.py` sin confirmación | `python seed.py` | se niega y no borra nada |
 

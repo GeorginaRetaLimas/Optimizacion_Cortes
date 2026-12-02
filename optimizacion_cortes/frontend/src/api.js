@@ -63,6 +63,8 @@ export const api = {
   corridas: () => request("GET", "/api/corridas"),
   corrida: (id) => request("GET", `/api/corridas/${id}`),
   confirmar: (id) => request("POST", `/api/corridas/${id}/confirmar`),
+  // Sólo carga inventario, pedidos y parámetros de la muestra (no optimiza).
+  cargarMuestra: () => request("POST", "/api/demo/muestra-cuaderno"),
 };
 
 export function errorList(e) {

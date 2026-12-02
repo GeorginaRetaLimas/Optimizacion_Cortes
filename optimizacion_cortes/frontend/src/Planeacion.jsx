@@ -5,6 +5,40 @@ import { Errors, Importer, Modal, Sparkline, fitsLetter, fmt, pct, raw } from ".
 
 const QUICK_SECONDS = 5; // simulación rápida tras reordenar la cola (RF-05)
 
+/** Demostración: carga la muestra del cuaderno SIN optimizar. "Optimizar" se
+ *  pulsa después, a mano, durante la exposición. */
+function MuestraCuaderno({ estado, busy, onLoaded }) {
+  const [loading, setLoading] = useState(false);
+  const [msg, setMsg] = useState(null);
+  const [errs, setErrs] = useState(null);
+  const demo = !!(estado && estado.demo_cuaderno);
+  const cargar = async () => {
+    setLoading(true); setMsg(null); setErrs(null);
+    try {
+      const r = await api.cargarMuestra();
+      setMsg(r.mensaje || "Muestra cargada. Pulsa Optimizar");
+      onLoaded && onLoaded();
+    } catch (e) { setErrs(errorList(e)); } finally { setLoading(false); }
+  };
+  return (
+    <div className="card demo-card">
+      <div className="row">
+        <h2 style={{ margin: 0 }}>Demostración</h2>
+        <span className={`badge ${demo ? "ok" : "off"}`}>{demo ? `Base de demostración: ${estado.base}` : `Base: ${estado ? estado.base : "…"}`}</span>
+        <span className="spacer" />
+        <button className="btn primary big" disabled={!demo || loading || busy} onClick={cargar}>
+          {loading ? <span className="loader" /> : null}Cargar muestra del cuaderno</button>
+      </div>
+      <p className="muted" style={{ marginBottom: 0 }}>
+        Carga sólo el inventario (hoja MUESTRA-CUADERNO de 240 × 160 mm), los pedidos MUESTRA-01 y MUESTRA-02 y los parámetros
+        de la muestra. <strong>No optimiza, no confirma y no descuenta inventario.</strong> Después pulse “Optimizar”.
+        {!demo && <> Disponible sólo en la base de demostración separada: detenga el servidor e inícielo con <code>python app.py --demo</code>.</>}
+      </p>
+      {msg && <div className="alert ok"><strong>{msg}</strong></div>}
+      <Errors list={errs} />
+    </div>);
+}
+
 function Delta({ now, before, better = "up", unit = " pts" }) {
   if (before === undefined || before === null || now === undefined || now === null) return null;
   const d = now - before;
@@ -97,7 +131,7 @@ function Comparativa({ run }) {
             <tr><td>Baseline por franjas</td><td className="num">{b.total_hojas}</td><td className="num">{m2(b.area_material)}</td>
               <td className="num">{pct(b.aprovechamiento, 2)}</td><td className="num">{pct(b.pct_retazos, 2)}</td>
               <td className="num">{pct(b.merma_neta, 2)}</td><td className="num">{b.piezas_sin_colocar}</td></tr>
-            <tr><td>Algoritmo genético</td><td className="num">{m.total_hojas}</td><td className="num">{m2(m.area_material)}</td>
+            <tr><td>Algoritmo genético (AG)</td><td className="num">{m.total_hojas}</td><td className="num">{m2(m.area_material)}</td>
               <td className="num">{pct(m.aprovechamiento, 2)}</td><td className="num">{pct(m.pct_retazos, 2)}</td>
               <td className="num">{pct(m.merma_neta, 2)}</td><td className="num">{m.piezas_pendientes}</td></tr>
           </tbody>
@@ -107,8 +141,16 @@ function Comparativa({ run }) {
         <p>Diferencia de merma: <strong>{fmt(c.diferencia_pp, 2)} puntos porcentuales</strong> (merma<sub>base</sub> − merma<sub>AG</sub>).
           Reducción relativa = 100·(merma<sub>base</sub> − merma<sub>AG</sub>)/merma<sub>base</sub> = <strong>{pct(c.reduccion_relativa, 2)}</strong>
           {c.reduccion_relativa === null && " (la merma del baseline es cero: no se puede dividir)"}.
-          Sobre área absoluta de merma: {pct(c.reduccion_relativa_area, 2)}.</p>
+          Sobre área absoluta de merma: {pct(c.reduccion_relativa_area, 2)}.
+          {c.diferencia_aprovechamiento_pp !== undefined && c.diferencia_aprovechamiento_pp !== null && <> Aprovechamiento: AG − baseline
+          = <strong>{fmt(c.diferencia_aprovechamiento_pp, 2)} pp</strong>; material que el AG deja de usar: {m2(c.diferencia_area_material)} m².
+          Compare merma, retazos y material juntos: abrir más hojas puede bajar la merma pero dejar más retazos.</>}</p>
       ) : <p className="muted">No comparable: {c.motivo_no_comparable}.</p>}
+      <p className="muted" style={{ marginBottom: 0 }}>
+        Los dos planes se acomodan con métodos independientes, pero sus sobrantes se clasifican con el <strong>mismo criterio</strong>
+        (mismo kerf, refilado, retazo mínimo y corte de borde a borde): un mismo acomodo da las mismas áreas con cualquiera de los dos.
+        La diferencia sólo se calcula si ambos colocan exactamente las mismas piezas. Pueden empatar; el genético no siempre gana.
+      </p>
     </div>);
 }
 
@@ -264,10 +306,12 @@ export default function Planeacion({ onStockChanged }) {
   const [busy, setBusy] = useState(false);
   const [errs, setErrs] = useState(null);
   const [auto, setAuto] = useState(true);
+  const [estado, setEstado] = useState(null);
 
   const load = useCallback(async () => {
-    const [o, t, l, runs] = await Promise.all([api.ordenes(), api.tipos(), api.lotes(), api.corridas()]);
-    setOrders(o); setTipos(t); setLotes(l);
+    const [o, t, l, runs, e] = await Promise.all([api.ordenes(), api.tipos(), api.lotes(), api.corridas(),
+      api.estado()]);
+    setOrders(o); setTipos(t); setLotes(l); setEstado(e);
     setRun(runs.length ? await api.corrida(runs[0].id) : null);
   }, []);
   useEffect(() => { load().catch((e) => setErrs(errorList(e))); }, [load]);
@@ -297,6 +341,8 @@ export default function Planeacion({ onStockChanged }) {
   return (
     <div className="grid2">
       <div>
+        <MuestraCuaderno estado={estado} busy={busy}
+          onLoaded={() => { setPrev(null); setErrs(null); load(); onStockChanged && onStockChanged(); }} />
         <div className="card">
           <h2>Cola de producción <span className="badge">{orders.length}</span></h2>
           <div className="toolbar">

@@ -127,3 +127,17 @@ F = w1 · Σ_j (A_merma,j / A_hoja,j)
 - En el plan final se consolidan: se buscan los rectángulos vacíos maximales y se aceptan, del mayor al menor, solo si el patrón completo (piezas + retazos) sigue siendo cortable de borde a borde. Nunca se recupera menos área que con la lectura directa.
 - La consolidación no se usa dentro del AG: multiplicaba el costo del decodificador y, con varios materiales, el AG llegaba al límite de tiempo con soluciones algo peores. RN-06 es informativa, así que se aplica al plan final volviendo a decodificar el mejor cromosoma (mismas piezas, mismas posiciones; si no coinciden, la corrida se rechaza).
 - Evidencia y mediciones: `doc/CORRECCION_RN06_RETAZOS.md`.
+
+## 17. Clasificación de retazos común al AG y al baseline (RN-06, 1 dic 2026)
+
+- La clasificación de sobrantes en retazo o merma es una sola función de la geometría final, `cortes/retazos.py::classify_offcuts`. Se aplica al plan final del AG y a las hojas del baseline, con los mismos mínimos, kerf, refilado y verificación de guillotina. No mueve piezas.
+- Motivo: el baseline tenía su propia regla por franjas y dejaba como merma huecos cortables que el AG sí recuperaba; la reducción de merma mostrada se exageraba (ver `doc/REPORTE_TECNICO.md` §5).
+- El plan final ya no se vuelve a decodificar: se reclasifica la geometría del mejor cromosoma y se comprueba que las piezas no cambiaron.
+- La comparación AG vs. baseline exige que ambos dejen sin colocar exactamente las mismas piezas, no sólo el mismo número.
+- Los métodos de acomodo siguen siendo independientes: sólo comparten la clasificación y la validación posteriores.
+
+## 18. Muestra del cuaderno en base separada (1 dic 2026)
+
+- `python app.py --demo` usa `backend/data/demo_cuaderno.db`. El botón **Cargar muestra del cuaderno** (`POST /api/demo/muestra-cuaderno`) sólo funciona en archivos `demo_cuaderno*.db`; en cualquier otra base responde 403 sin escribir.
+- Cargar la muestra deja esa base dedicada en el estado inicial de la demostración (reemplaza inventario, cola y corridas de ensayos) para que repetirla no duplique registros. No optimiza, no confirma y no descuenta inventario. No requiere PIN porque sólo afecta a la base de demostración.
+- Los parámetros que la muestra no fija (peso urgente, cruce, probabilidades, penalización) se escriben con su valor por defecto para que la corrida sea reproducible.

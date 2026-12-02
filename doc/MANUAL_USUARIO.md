@@ -150,6 +150,7 @@ Opciones de `app.py`:
 | `--db RUTA` | archivo SQLite a usar | `SPRINTWINDOW_DB` o `backend/data/cortes.db` |
 | `--port N` | puerto | `PORT` o 5000 |
 | `--host H` | `0.0.0.0` para abrirlo desde otra computadora de la red | `127.0.0.1` (solo este equipo) |
+| `--demo` | usa la base de demostración separada `backend/data/demo_cuaderno.db` y habilita el botón **Cargar muestra del cuaderno** (apartado 10). No abre `cortes.db` | apagado |
 
 El PIN de administrador (pestañas Despiece y Parámetros) es `1234` salvo que se defina la variable `SPRINTWINDOW_ADMIN_PIN`.
 
@@ -160,6 +161,8 @@ Para usar el programa solo hace falta Python y lo anterior. Node.js, `npm` y `py
 ## 6. Uso paso a paso
 
 El flujo corto de la ERS (RNF-03) son tres botones numerados en la pestaña Planeación: **1 Importar órdenes**, **2 Optimizar**, **3 Descargar planos (.zip)**. Antes hay una preparación que se hace una sola vez: registrar el inventario y, si se usan, las reglas de despiece y los parámetros.
+
+Arriba de la cola está la tarjeta **Demostración** con el botón **Cargar muestra del cuaderno**. Sólo se habilita cuando el servidor se inició con `--demo`; carga inventario, pedidos y parámetros de la muestra y **no** optimiza (ver apartados 8.1 y 10.1). En el uso normal se ignora.
 
 ### 6.1 Inventario (pestaña Inventario)
 
@@ -213,7 +216,7 @@ La corrida aparece a la derecha:
 - **Métricas proyectadas**: hojas nuevas, retazos reutilizados, aprovechamiento, merma, retazos, órdenes cubiertas con cobertura, piezas colocadas, pendientes, adherencia (con el número de órdenes que forman el denominador y la ventana), adherencia estricta y costo de merma.
 - **Planos de corte**: miniaturas en orden de corte H001, H002… Clic para ver el plano completo. **PNG** descarga una hoja; **1:1** (solo hojas que caben en carta) descarga la plantilla a tamaño real.
 - **Cuentas verificables**: tabla por hoja con todas las áreas; **Ver valores exactos** muestra los mm² sin redondear y **Descargar reporte (.csv)** baja la misma tabla.
-- **Comparación con un acomodo de referencia (baseline)**: merma del baseline contra la del algoritmo, diferencia en puntos y reducción relativa.
+- **Comparación con un acomodo de referencia (baseline)**: merma del baseline contra la del algoritmo, diferencia en puntos, reducción relativa, diferencia de aprovechamiento y material que el AG deja de usar. Los dos planes clasifican sus sobrantes con el **mismo criterio** (corrección del 1 de diciembre de 2026, ver [`REPORTE_TECNICO.md`](REPORTE_TECNICO.md) §5) y sólo se comparan si colocan **exactamente las mismas piezas**; si no, aparece "No comparable" con el motivo. Pueden empatar.
 - **Detalle por material y por orden**: generaciones, motivo de parada, convergencia, rotación (por hoja si el material mezcla hojas con y sin veta), en qué hoja termina cada orden y cuántas posiciones se atrasó.
 
 ### 6.7 Planos (botón 3)
@@ -265,9 +268,25 @@ reducción relativa    = 100 · (merma_base − merma_AG) / merma_base
 
 Ejemplo: de 10 % a 8.5 % hay 1.5 puntos de diferencia y 15 % de reducción relativa. Si la merma del baseline es 0, la reducción relativa es N/A. El baseline es didáctico; el KPI de la ERS se mide contra el histórico real de corte manual.
 
+Desde el 1 de diciembre de 2026 los retazos del AG y del baseline se clasifican con la misma función (`backend/cortes/retazos.py`): un mismo acomodo da las mismas áreas con cualquiera de los dos métodos. Antes el baseline usaba su propia regla y dejaba como merma huecos cortables, lo que exageraba la ventaja del AG. Mira merma, retazos y material juntos: un plan que abre más hojas puede tener poca merma y muchos retazos.
+
 Redondeo: la pantalla redondea a 1 o 2 decimales; el reporte CSV y **Ver valores exactos** muestran los valores completos.
 
 ## 8. Datos exactos para la demostración
+
+### 8.1 Muestra del cuaderno (demostración principal desde el 1 de diciembre de 2026)
+
+Se carga con el botón **Cargar muestra del cuaderno** (pestaña Planeación, tarjeta Demostración) con el servidor iniciado con `python app.py --demo`. Carga sólo esto, todo en milímetros; **no optimiza, no confirma y no descuenta inventario**:
+
+| Grupo | Datos |
+|---|---|
+| Inventario | MUESTRA-CUADERNO: 1 hoja 240 × 160 mm, Blanco / Liso / 1 mm, sin veta |
+| Pedidos (en este orden) | MUESTRA-01: 2 piezas 110 × 70; MUESTRA-02: 1 pieza 150 × 60. Tipo Manual, prioridad Normal, veta canónica "ancho" |
+| Parámetros | kerf 2; refilado 5, separación adicional; retazo mínimo 60 × 40; guillotina; selección de hoja "ambas"; aptitud normalizada; w1 = 1, w2 = 0.5, w3 = 0.3, w4 = 1; ventana 2; semilla 7; población 30; generaciones 60; estancamiento 25; tiempo 10 s (el resto, en su valor por defecto) |
+
+Referencia a mano del acomodo del dibujo (no es medición ni óptimo): hoja 38 400 mm², piezas 24 400, retazo 5 476, merma 8 524; 63.5416667 %, 14.2604167 % y 22.1979167 %. Desarrollo en [`MODELO_CUADERNO.md`](MODELO_CUADERNO.md). Después se pulsa **Optimizar** a mano y se leen los resultados reales; si el programa encuentra otro acomodo, se explican las diferencias.
+
+### 8.2 Caso maestro de la maqueta (anterior)
 
 El caso maestro está explicado y calculado a mano en [`CASO_MAESTRO_PROTOTIPO.md`](CASO_MAESTRO_PROTOTIPO.md). Resumen:
 
@@ -313,9 +332,21 @@ Capturas verificadas de la pantalla: [`evidencia/capturas/planeacion_C-0001.png`
 | "el valor debe ser finito (no se aceptan NaN ni infinito)" | celda con `nan`, `inf` o error de Excel | corregir la celda |
 | "Se requiere el PIN de administrador" | PIN vacío o incorrecto | escribir el PIN (por defecto 1234) |
 | "La hoja … no cabe a escala 1:1 en una hoja carta" | plantilla pedida para una hoja grande | usar el plano normal |
+| "La muestra sólo se carga en la base de demostración separada…" o el botón **Cargar muestra del cuaderno** deshabilitado | el servidor usa otra base (por ejemplo `cortes.db`); no se escribió nada | `Ctrl + C` y arrancar con `python app.py --demo` |
 | La barra de control de la plantilla no mide 100 mm | la impresora escaló | imprimir al 100 % / "tamaño real" |
 
 ## 10. Base de demostración: preparar, reiniciar y respaldo
+
+### 10.1 Muestra del cuaderno
+
+```bash
+cd optimizacion_cortes/backend
+python app.py --demo          # base separada data/demo_cuaderno.db (se crea sola)
+```
+
+En la página: **Cargar muestra del cuaderno** → "Muestra cargada. Pulsa Optimizar". Para repetir un ensayo, pulsa otra vez el botón: deja la base de demostración como al inicio (sin corridas, hoja con cantidad 1, mismas dos órdenes) y no duplica registros. La carga sólo funciona en archivos llamados `demo_cuaderno*.db`; en `cortes.db`, `demo.db` o cualquier otra base responde con error y no escribe nada.
+
+### 10.2 Caso maestro y base real
 
 La base real es `optimizacion_cortes/backend/data/cortes.db`. **No ejecutes `seed.py` sobre ella**: borra lotes, órdenes y corridas. Ahora `seed.py` se niega a correr sin `--confirmar-borrado` y pide escribir BORRAR si apunta a esa base.
 
@@ -372,6 +403,8 @@ Con evidencia en este repositorio:
 - Los planos cumplen la resolución de RNF-02 y contienen los elementos de RF-12 (con la etiqueta abreviada documentada para piezas diminutas).
 - Con 200 piezas y 50 hojas el motor termina en menos de 30 s en el equipo de prueba, con 1, 2 y 4 materiales (ver [`LINEA_BASE_Y_EVIDENCIAS.md`](LINEA_BASE_Y_EVIDENCIAS.md)).
 - La integridad: planes vacíos, cambios durante el cálculo, planes obsoletos, doble confirmación y entradas inválidas se rechazan, con pruebas automáticas.
+- La comparación AG contra baseline usa el mismo criterio de retazos y exige las mismas piezas; un mismo acomodo da las mismas áreas con los dos métodos (pruebas de regresión en `tests/test_retazos_comunes.py`).
+- Cargar la muestra del cuaderno no crea corridas, no llama al optimizador y no modifica otras bases (`tests/test_muestra_cuaderno.py`).
 
 Pendiente de validación y no demostrado aquí:
 
@@ -381,6 +414,8 @@ Pendiente de validación y no demostrado aquí:
 - Aprobación de supervisores y operarios (KPI 4).
 - Piloto de dos semanas en paralelo con el método actual.
 - Fórmulas industriales de despiece.
+- El resultado del programa con la muestra del cuaderno: se obtiene en vivo al pulsar **Optimizar**; no se ejecutó durante la preparación.
+- Dibujo del modelo del cuaderno, fotografías con regla y sus mediciones.
 - Construcción y medición de la maqueta. La tabla de mediciones está vacía hasta que el equipo la llene; nada en este repositorio afirma que ya se construyó.
 
 ## 14. Desarrollo (solo para quien modifica el código)
