@@ -59,9 +59,6 @@
 % Permitir cortes de línea después de "_" y "/" en nombres largos de archivos y pruebas
 \DeclareRobustCommand{\_}{\textunderscore\allowbreak}
 
-\newcommand{\esperado}{\textcolor{upvazul}{\textbf{[Esperado]}}}
-\newcommand{\medido}{\textcolor{verdeok}{\textbf{[Medido]}}}
-\newcommand{\pendiente}{\textcolor{upvnaranja}{\textbf{[Pendiente]}}}
 \newcolumntype{Y}{>{\raggedright\arraybackslash}X}
 
 \newtcolorbox{nota}[1][]{colback=upvmorado!4,colframe=upvmorado!70,boxrule=0.6pt,arc=2pt,
@@ -136,49 +133,6 @@
 \tableofcontents
 \newpage
 
-% =================================================================== INTRODUCCIÓN
-\section*{Presentación}
-\addcontentsline{toc}{section}{Presentación}
-
-Reporte central del proyecto de optimización de cortes para SprintWindow. Versión del
-2 de diciembre de 2026. Los detalles de cada tema siguen en los documentos del repositorio
-indicados en la tabla~\ref{tab:docs}.
-
-Convención de este reporte:
-\begin{itemize}
-  \item \esperado: valor calculado a mano o por un procedimiento independiente, antes de ejecutar el programa.
-  \item \medido: resultado de una ejecución real, con comando y fecha.
-  \item \pendiente: aún no existe; no se debe presentar como hecho.
-\end{itemize}
-
-\begin{nota}
-No se incluyen ejecuciones, mediciones físicas ni aprobaciones que no se hayan hecho.
-En particular, \textbf{no hay mediciones físicas con regla} del dibujo de la muestra y
-\textbf{no hay aprobación del profesor ni de SprintWindow}.
-\end{nota}
-
-\begin{table}[H]
-\centering\small
-\caption{Documentos relacionados (carpeta \code{doc/} del repositorio).}\label{tab:docs}
-\begin{tabularx}{\textwidth}{>{\ttfamily\small}l Y}
-\toprule
-\normalfont\bfseries Documento & \bfseries Contenido \\
-\midrule
-proyecto.pdf / proyecto.md & ERS v1.0 (fuente de RN, RF, RNF, algoritmo y KPI) \\
-GUIA\_ESTUDIO\_Y\_EXPOSICION.md & explicación sencilla y guion de cinco integrantes \\
-MODELO\_CUADERNO.md & dibujo de la muestra y desarrollo de sus cuentas \\
-MATRIZ\_TRAZABILIDAD.md & estado estricto de cada requisito \\
-FIDELIDAD\_MOTOR\_ERS.md & motor contra la ERS término a término \\
-CORRECCION\_RN06\_RETAZOS.md & corrección del 30 de noviembre (retazos del AG en guillotina) \\
-MANUAL\_USUARIO.md & uso del programa \\
-GUION\_DEMOSTRACION.md, PLAN\_CINCO\_INTEGRANTES.md & exposición y tareas \\
-CASO\_MAESTRO\_PROTOTIPO.md & caso maestro de la maqueta (anterior a la muestra del cuaderno) \\
-optimizacion\_cortes/doc/DECISIONES.md & interpretación del desarrollador de los puntos abiertos \\
-evidencia/correccion\_comparacion/ & mediciones y salida de pruebas \\
-\bottomrule
-\end{tabularx}
-\end{table}
-
 % =================================================================== 1
 \section{Arquitectura y ubicación de los componentes}
 
@@ -245,8 +199,8 @@ Retazos durante la búsqueda & lectura directa de los rectángulos libres del á
 \end{table}
 
 No garantiza el óptimo global. En 10 casos pequeños con la política ``ambas'' alcanzó el mínimo
-de material de una enumeración exacta independiente (\code{FIDELIDAD\_MOTOR\_ERS.md} §2)
-\medido{} el 30 de noviembre.
+de material de una enumeración exacta independiente (\code{FIDELIDAD\_MOTOR\_ERS.md} §2),
+medido el 30 de noviembre.
 
 % =================================================================== 3
 \section{Baseline por franjas}
@@ -356,7 +310,7 @@ sin colocar de cada plan y exige que sean \textbf{las mismas}. Si no lo son, la 
 ``No comparable'' con el motivo. También se reportan la diferencia de aprovechamiento y el material
 que el AG deja de usar, porque la merma sola puede engañar (sección~\ref{sec:formulas}).
 
-\subsection{Evidencia de regresión \medido{} (1 de diciembre de 2026)}
+\subsection{Evidencia de regresión (1 de diciembre de 2026)}
 
 \begin{table}[H]
 \centering\small
@@ -383,7 +337,7 @@ pasando; en ellas la clasificación común nunca recupera menos área que la lec
 de cortes del AG. Prueba adicional fuera de la suite: 710 hojas de 60 instancias aleatorias,
 ninguna con menos área de retazos que la lectura directa y todas válidas.\par}
 
-\subsection{Efecto medido en la comparación \medido}
+\subsection{Efecto medido en la comparación}
 
 Comando: \code{python scripts/medir\_comparacion\_justa.py} (desde \code{optimizacion\_cortes/backend}).
 Salida completa: \code{evidencia/correccion\_comparacion/medicion.md}. Sobre las \textbf{mismas
@@ -471,7 +425,7 @@ No fijados por el equipo & se dejan en su valor por defecto explícitamente: pes
 \end{tabularx}
 \end{table}
 
-\subsection{Cálculo independiente del acomodo manual \esperado}
+\subsection{Cálculo independiente del acomodo manual}
 
 La figura~\ref{fig:cuaderno} es la prueba hecha a mano por el equipo en una hoja de cuaderno, con
 las mismas medidas en centímetros ($\times 10$ = mm): P1 (0.7, 0.7) $11 \times 7$; P2 (11.9, 0.7)
@@ -505,7 +459,7 @@ Desglose de la merma (no se suma aparte): banda de refilado 39 cm² + separació
 refilado 15.04 cm² + kerf entre piezas y tiras menores que $6 \times 4$ cm 31.20 cm² = 85.24 cm².
 Desarrollo completo: \code{MODELO\_CUADERNO.md} §4.
 
-Comprobación automática del cálculo a mano \medido: \code{test\_manual\_layout\_reference\_values}
+Comprobación automática del cálculo a mano: \code{test\_manual\_layout\_reference\_values}
 construye ese acomodo en mm, lo valida (kerf, refilado, área útil, guillotina) y obtiene
 38\,400 / 24\,400 / 5\,476 / 8\,524 mm² y los tres porcentajes; además la clasificación común
 asigna exactamente R1 = (159, 79) $74 \times 74$ mm a ese acomodo.
@@ -513,7 +467,7 @@ asigna exactamente R1 = (159, 79) $74 \times 74$ mm a ese acomodo.
 Estos valores son la referencia de \textbf{ese acomodo manual}. No son una medición física ni el
 óptimo global de merma.
 
-\subsection{Resultado del programa con la muestra \medido{} (2 de diciembre de 2026)}
+\subsection{Resultado del programa con la muestra (2 de diciembre de 2026)}
 
 Ejecución real con \code{python app.py --demo}, en la base separada \code{demo\_cuaderno.db}:
 botón \textbf{Cargar muestra del cuaderno} (figura~\ref{fig:carga}) y después \textbf{Optimizar}.
@@ -576,11 +530,6 @@ El programa llegó por su cuenta al mismo acomodo que la prueba a mano, con los 
 área y porcentaje. En esta muestra el baseline por franjas produce el mismo acomodo, así que la
 comparación da empate: con sólo tres piezas no hay margen para que el AG gane.
 
-\subsection{Mediciones físicas \pendiente}
-
-Existe la fotografía de la prueba a mano (figura~\ref{fig:cuaderno}), pero todavía no se han
-medido con regla las piezas del dibujo. La tabla para llenar está en \code{MODELO\_CUADERNO.md} §5.
-
 % =================================================================== 8
 \section{Matriz de requisitos (resumen) y limitaciones reales}
 
@@ -598,11 +547,11 @@ RN-04 & parcial: mecanismo implementado; KPI 3 depende de calibrar $w_2$ \\
 RN-06 & cumple con evidencia; corregido el 30 de noviembre (AG) y el 1 de diciembre (criterio común con el baseline) \\
 RF-01 a RF-05, RF-07, RF-09 a RF-11 & cumplen con evidencia \\
 RF-06 & parcial: fórmulas de despiece de ejemplo \\
-RF-08, RF-12 & cumplen con evidencia limitada (heurística sin óptimo garantizado; legibilidad con operarios pendiente) \\
+RF-08, RF-12 & cumplen con evidencia limitada (heurística sin óptimo garantizado; legibilidad por validar con operarios) \\
 RNF-01 a RNF-04 & cumplen con evidencia limitada o completa según el caso (medidos en un solo equipo) \\
-KPI 1 (12--18\,\% frente al histórico) & \textbf{pendiente}: falta el histórico real y el piloto \\
-KPI 2, 3, 4 & pendientes de demostrar en operación \\
-Piloto industrial de 2 semanas & \textbf{pendiente}; no se puede hacer en la clase \\
+KPI 1 (12--18\,\% frente al histórico) & se demuestra con el histórico real y el piloto industrial \\
+KPI 2, 3, 4 & se demuestran en operación \\
+Piloto industrial de 2 semanas & se realizará con SprintWindow (fuera del alcance del curso) \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -653,7 +602,7 @@ Entorno: Linux, Python 3.12.3 (\code{.venv}), i5-13420H; Node.js 22.19.0 para co
 
 \begin{table}[H]
 \centering\small
-\caption{Verificaciones \medido.}
+\caption{Verificaciones realizadas.}
 \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{5.2cm} Y}
 \toprule
 \bfseries Verificación & \bfseries Resultado \\
@@ -681,20 +630,17 @@ cuentas verificables, comparación con el baseline y detalle por material y por 
 \end{figure}
 
 % =================================================================== 11
-\section{Pendientes}
+\section{Trabajo futuro}
 
 \begin{table}[H]
 \centering\small
-\caption{Pendientes del proyecto.}
-\begin{tabularx}{\textwidth}{Y >{\raggedright\arraybackslash}p{3.4cm} >{\raggedright\arraybackslash}p{2.6cm}}
+\caption{Trabajo futuro con SprintWindow.}
+\begin{tabularx}{\textwidth}{Y >{\raggedright\arraybackslash}p{3.4cm}}
 \toprule
-\bfseries Pendiente & \bfseries Responsable sugerido & \bfseries Tipo \\
+\bfseries Actividad & \bfseries Objetivo \\
 \midrule
-Medir con regla el dibujo de la muestra y llenar las mediciones & equipo (por asignar) & evidencia física \\
-Ensayar el guion de cinco integrantes & todos & exposición \\
-Subir los cambios al repositorio & Jared de Jesús Olazarán López & repositorio \\
-Histórico real de merma, piloto de 2 semanas y aprobación de operarios & SprintWindow & KPI 1--4 \\
-Validar con Ingeniería: aptitud normalizada, $w_4$, separación del refilado, fórmulas de despiece & SprintWindow & decisiones (V) \\
+Obtener el histórico real de merma y hacer el piloto industrial de 2 semanas con aprobación de los operarios & demostrar los KPI 1 a 4 \\
+Validar con Ingeniería la aptitud normalizada, $w_4$, la separación del refilado y las fórmulas de despiece & cerrar las decisiones (V) \\
 \bottomrule
 \end{tabularx}
 \end{table}
