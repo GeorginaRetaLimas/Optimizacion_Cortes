@@ -47,7 +47,11 @@ function Delta({ now, before, better = "up", unit = " pts" }) {
   return <div className={`d ${good ? "up" : "down"}`}>{d > 0 ? "+" : ""}{fmt(d, 1)}{unit} vs. antes</div>;
 }
 
-const m2 = (v) => (v === null || v === undefined ? "N/A" : fmt(v / 1e6, 4));
+const pct4 = (v) => (v === null || v === undefined ? "N/A"
+  : `${Number(v).toLocaleString("es-MX", { minimumFractionDigits: 4, maximumFractionDigits: 4 })} %`);
+
+const cm2 = (v) => (v === null || v === undefined ? "N/A"
+  : (v / 100).toLocaleString("es-MX", { minimumFractionDigits: 4, maximumFractionDigits: 4 }));
 
 /** Paso 4: cuentas verificables por hoja y globales (mm², sin redondear). */
 function Cuentas({ run }) {
@@ -84,33 +88,33 @@ function Cuentas({ run }) {
               <tr key={s.hoja_id}>
                 <td><strong>{s.hoja_id}</strong></td><td>{s.codigo}</td>
                 <td className="num">{fmt(s.ancho, 1)} × {fmt(s.alto, 1)}</td>
-                <td className="num">{open ? raw(s.area) : m2(s.area)}</td>
-                <td className="num">{s.area_colocacion === undefined ? "—" : open ? raw(s.area_colocacion) : m2(s.area_colocacion)}</td>
-                <td className="num">{open ? raw(s.area_piezas) : m2(s.area_piezas)}</td>
-                <td className="num">{open ? raw(s.area_retazos) : m2(s.area_retazos)}</td>
-                <td className="num">{open ? raw(s.area_merma) : m2(s.area_merma)}</td>
-                <td className="num">{open ? raw(s.aprovechamiento) : pct(s.aprovechamiento, 2)}</td>
-                <td className="num">{open ? raw(s.pct_retazos) : pct(s.pct_retazos, 2)}</td>
-                <td className="num">{open ? raw(s.merma) : pct(s.merma, 2)}</td>
+                <td className="num">{open ? raw(s.area) : cm2(s.area)}</td>
+                <td className="num">{s.area_colocacion === undefined ? "—" : open ? raw(s.area_colocacion) : cm2(s.area_colocacion)}</td>
+                <td className="num">{open ? raw(s.area_piezas) : cm2(s.area_piezas)}</td>
+                <td className="num">{open ? raw(s.area_retazos) : cm2(s.area_retazos)}</td>
+                <td className="num">{open ? raw(s.area_merma) : cm2(s.area_merma)}</td>
+                <td className="num">{open ? raw(s.aprovechamiento) : pct4(s.aprovechamiento)}</td>
+                <td className="num">{open ? raw(s.pct_retazos) : pct4(s.pct_retazos)}</td>
+                <td className="num">{open ? raw(s.merma) : pct4(s.merma)}</td>
                 <td className="num">{s.piezas.length}</td>
                 <td className="num">{Math.abs(check(s)) < 1e-6 ? "✔ cuadra" : `✘ ${raw(check(s))}`}</td>
               </tr>))}
             <tr style={{ fontWeight: 700 }}>
               <td>Total</td><td /><td />
-              <td className="num">{open ? raw(T.area) : m2(T.area)}</td><td />
-              <td className="num">{open ? raw(T.area_piezas) : m2(T.area_piezas)}</td>
-              <td className="num">{open ? raw(T.area_retazos) : m2(T.area_retazos)}</td>
-              <td className="num">{open ? raw(T.area_merma) : m2(T.area_merma)}</td>
-              <td className="num">{open ? raw(run.metricas.aprovechamiento) : pct(run.metricas.aprovechamiento, 2)}</td>
-              <td className="num">{open ? raw(run.metricas.pct_retazos) : pct(run.metricas.pct_retazos, 2)}</td>
-              <td className="num">{open ? raw(run.metricas.merma_neta) : pct(run.metricas.merma_neta, 2)}</td>
+              <td className="num">{open ? raw(T.area) : cm2(T.area)}</td><td />
+              <td className="num">{open ? raw(T.area_piezas) : cm2(T.area_piezas)}</td>
+              <td className="num">{open ? raw(T.area_retazos) : cm2(T.area_retazos)}</td>
+              <td className="num">{open ? raw(T.area_merma) : cm2(T.area_merma)}</td>
+              <td className="num">{open ? raw(run.metricas.aprovechamiento) : pct4(run.metricas.aprovechamiento)}</td>
+              <td className="num">{open ? raw(run.metricas.pct_retazos) : pct4(run.metricas.pct_retazos)}</td>
+              <td className="num">{open ? raw(run.metricas.merma_neta) : pct4(run.metricas.merma_neta)}</td>
               <td className="num">{hs.reduce((a, s) => a + s.piezas.length, 0)}</td>
               <td className="num">{Math.abs(check(T)) < 1e-6 ? "✔ cuadra" : `✘ ${raw(check(T))}`}</td>
             </tr>
           </tbody>
         </table>
       </div>
-      <p className="muted" style={{ marginBottom: 0 }}>Áreas en {open ? "mm² sin redondear" : "m² (redondeadas solo para mostrar; pulse “Ver valores exactos”)"}.</p>
+      <p className="muted" style={{ marginBottom: 0 }}>Áreas en {open ? "mm² sin redondear" : "cm² con 4 decimales (1 cm² = 100 mm²)"}.</p>
     </div>);
 }
 
@@ -125,15 +129,15 @@ function Comparativa({ run }) {
       <div className="alert warn">{b.descripcion} El KPI de la ERS (12–18 %) se mide contra el promedio histórico real de SprintWindow durante el piloto; esta comparación no lo sustituye.</div>
       <div className="table-wrap">
         <table>
-          <thead><tr><th /><th className="num">Hojas</th><th className="num">A material (m²)</th><th className="num">Aprovechamiento</th>
+          <thead><tr><th /><th className="num">Hojas</th><th className="num">A material (cm²)</th><th className="num">Aprovechamiento</th>
             <th className="num">Retazos</th><th className="num">Merma</th><th className="num">Piezas sin colocar</th></tr></thead>
           <tbody>
-            <tr><td>Baseline por franjas</td><td className="num">{b.total_hojas}</td><td className="num">{m2(b.area_material)}</td>
-              <td className="num">{pct(b.aprovechamiento, 2)}</td><td className="num">{pct(b.pct_retazos, 2)}</td>
-              <td className="num">{pct(b.merma_neta, 2)}</td><td className="num">{b.piezas_sin_colocar}</td></tr>
-            <tr><td>Algoritmo genético (AG)</td><td className="num">{m.total_hojas}</td><td className="num">{m2(m.area_material)}</td>
-              <td className="num">{pct(m.aprovechamiento, 2)}</td><td className="num">{pct(m.pct_retazos, 2)}</td>
-              <td className="num">{pct(m.merma_neta, 2)}</td><td className="num">{m.piezas_pendientes}</td></tr>
+            <tr><td>Baseline por franjas</td><td className="num">{b.total_hojas}</td><td className="num">{cm2(b.area_material)}</td>
+              <td className="num">{pct4(b.aprovechamiento)}</td><td className="num">{pct4(b.pct_retazos)}</td>
+              <td className="num">{pct4(b.merma_neta)}</td><td className="num">{b.piezas_sin_colocar}</td></tr>
+            <tr><td>Algoritmo genético (AG)</td><td className="num">{m.total_hojas}</td><td className="num">{cm2(m.area_material)}</td>
+              <td className="num">{pct4(m.aprovechamiento)}</td><td className="num">{pct4(m.pct_retazos)}</td>
+              <td className="num">{pct4(m.merma_neta)}</td><td className="num">{m.piezas_pendientes}</td></tr>
           </tbody>
         </table>
       </div>
@@ -143,7 +147,7 @@ function Comparativa({ run }) {
           {c.reduccion_relativa === null && " (la merma del baseline es cero: no se puede dividir)"}.
           Sobre área absoluta de merma: {pct(c.reduccion_relativa_area, 2)}.
           {c.diferencia_aprovechamiento_pp !== undefined && c.diferencia_aprovechamiento_pp !== null && <> Aprovechamiento: AG − baseline
-          = <strong>{fmt(c.diferencia_aprovechamiento_pp, 2)} pp</strong>; material que el AG deja de usar: {m2(c.diferencia_area_material)} m².
+          = <strong>{fmt(c.diferencia_aprovechamiento_pp, 2)} pp</strong>; material que el AG deja de usar: {cm2(c.diferencia_area_material)} cm².
           Compare merma, retazos y material juntos: abrir más hojas puede bajar la merma pero dejar más retazos.</>}</p>
       ) : <p className="muted">No comparable: {c.motivo_no_comparable}.</p>}
       <p className="muted" style={{ marginBottom: 0 }}>
@@ -198,11 +202,11 @@ export function RunView({ run, previous, onConfirmed }) {
           <div className="metric"><div className="v">{m.hojas_consumidas}</div><div className="l">Hojas nuevas consumidas</div>
             <Delta now={m.hojas_consumidas} before={p.hojas_consumidas} better="down" unit="" /></div>
           <div className="metric"><div className="v">{m.retazos_consumidos}</div><div className="l">Retazos reutilizados</div></div>
-          <div className="metric"><div className="v">{pct(m.aprovechamiento)}</div><div className="l">Aprovechamiento global</div>
+          <div className="metric"><div className="v">{pct4(m.aprovechamiento)}</div><div className="l">Aprovechamiento global</div>
             <Delta now={m.aprovechamiento} before={p.aprovechamiento} /></div>
-          <div className="metric"><div className="v">{pct(m.merma_neta)}</div><div className="l">Merma neta</div>
+          <div className="metric"><div className="v">{pct4(m.merma_neta)}</div><div className="l">Merma neta</div>
             <Delta now={m.merma_neta} before={p.merma_neta} better="down" /></div>
-          <div className="metric"><div className="v">{pct(m.pct_retazos)}</div><div className="l">Área en retazos recuperables ({m.retazos_generados})</div></div>
+          <div className="metric"><div className="v">{pct4(m.pct_retazos)}</div><div className="l">Área en retazos recuperables ({m.retazos_generados})</div></div>
           <div className="metric"><div className="v">{m.ordenes_cubiertas} / {m.ordenes_total}</div><div className="l">Órdenes cubiertas (cobertura {pct(m.cobertura_ordenes, 0)})</div></div>
           {m.piezas_requeridas !== undefined && <div className="metric"><div className="v">{m.piezas_colocadas} / {m.piezas_requeridas}</div><div className="l">Piezas colocadas</div></div>}
           <div className="metric"><div className="v" style={{ color: m.ordenes_pendientes ? "var(--err)" : undefined }}>{m.ordenes_pendientes}</div>
@@ -237,7 +241,7 @@ export function RunView({ run, previous, onConfirmed }) {
                 {s.es_retazo && <span className="badge ok">retazo</span>}
                 {s.veta_direccional && <span className="badge veta">veta</span>}
                 <span className="spacer" />
-                <span>{pct(s.aprovechamiento)}</span>
+                <span>{pct4(s.aprovechamiento)}</span>
                 <a className="btn sm" href={`/api/corridas/${run.id}/hojas/${s.hoja_id}.png?descargar=1`}>PNG</a>
                 {fitsLetter(s.ancho, s.alto) && <a className="btn sm" title="Plantilla a tamaño real para la maqueta"
                   href={`/api/corridas/${run.id}/hojas/${s.hoja_id}.png?plantilla=1`}>1:1</a>}

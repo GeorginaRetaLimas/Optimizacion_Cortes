@@ -1,0 +1,702 @@
+% Reporte técnico · Optimización de cortes SprintWindow
+% Compilar desde esta carpeta:  latexmk -pdf reporte_tecnico.tex
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla,es-nodecimaldot]{babel}
+\usepackage{lmodern}
+\addto\extrasspanish{\spanishplainpercent}
+\usepackage{microtype}
+\usepackage[margin=2.3cm,headheight=34pt,includehead]{geometry}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage[table]{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{amsmath,amssymb}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{listings}
+\usepackage[most]{tcolorbox}
+\usepackage[hidelinks]{hyperref}
+
+% ---------------------------------------------------------------- colores
+\definecolor{upvmorado}{HTML}{5E2466}
+\definecolor{upvazul}{HTML}{1B3360}
+\definecolor{upvnaranja}{HTML}{D9822B}
+\definecolor{gris}{HTML}{F1F3F5}
+\definecolor{verdeok}{HTML}{2D6A4F}
+
+\hypersetup{colorlinks=true,linkcolor=upvazul,urlcolor=upvmorado,citecolor=upvazul}
+
+\titleformat{\section}{\Large\bfseries\color{upvmorado}}{\thesection.}{0.6em}{}
+\titleformat{\subsection}{\large\bfseries\color{upvazul}}{\thesubsection}{0.6em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\color{upvazul}}{\thesubsubsection}{0.6em}{}
+
+\captionsetup{font=small,labelfont={bf,color=upvazul}}
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+\renewcommand{\arraystretch}{1.25}
+\setlist{itemsep=0.15em,topsep=0.3em}
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  backgroundcolor=\color{gris},
+  frame=single, rulecolor=\color{gray!40},
+  breaklines=true, columns=fullflexible, keepspaces=true,
+  xleftmargin=0.4em, xrightmargin=0.4em, aboveskip=0.6em, belowskip=0.6em,
+  literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1 {ñ}{{\~n}}1
+           {Σ}{{$\Sigma$}}1 {×}{{$\times$}}1 {−}{{$-$}}1 {·}{{$\cdot$}}1 {→}{{$\rightarrow$}}1
+}
+
+\newcommand{\code}[1]{\texttt{\small #1}}
+% Permitir cortes de línea después de "_" y "/" en nombres largos de archivos y pruebas
+\DeclareRobustCommand{\_}{\textunderscore\allowbreak}
+
+\newcommand{\esperado}{\textcolor{upvazul}{\textbf{[Esperado]}}}
+\newcommand{\medido}{\textcolor{verdeok}{\textbf{[Medido]}}}
+\newcommand{\pendiente}{\textcolor{upvnaranja}{\textbf{[Pendiente]}}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\newtcolorbox{nota}[1][]{colback=upvmorado!4,colframe=upvmorado!70,boxrule=0.6pt,arc=2pt,
+  left=6pt,right=6pt,top=4pt,bottom=4pt,fonttitle=\bfseries,#1}
+
+% ---------------------------------------------------------------- encabezado
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\includegraphics[height=0.95cm]{figuras/logo_utyp.png}}
+\fancyhead[C]{\scriptsize Fundamentos de Inteligencia Artificial\\Reporte técnico · Optimización de cortes SprintWindow}
+\fancyhead[R]{\includegraphics[height=0.95cm]{figuras/logo_upv_2023.png}}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\begin{document}
+
+% =================================================================== PORTADA
+\newgeometry{top=1.8cm,bottom=1.8cm,left=2.3cm,right=2.3cm}
+\begin{titlepage}
+  \thispagestyle{empty}
+  \centering
+  \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lr}
+    \includegraphics[height=1.8cm]{figuras/logo_utyp.png} &
+    \includegraphics[height=1.8cm]{figuras/logo_upv_2023.png}
+  \end{tabular*}
+  \vspace{0.3cm}
+
+  {\Large\bfseries\color{upvmorado} UNIVERSIDAD POLITÉCNICA DE VICTORIA\par}
+  \vspace{0.2cm}
+  {\normalsize Ingeniería en Tecnologías de la Información e Innovación Digital\par}
+  \vspace{0.2cm}
+  {\large Fundamentos de Inteligencia Artificial\par}
+  \vspace{0.3cm}
+  {\color{upvazul}\rule{\textwidth}{1.2pt}}\par\vspace{0.4cm}
+  {\Huge\bfseries Reporte técnico\par}
+  \vspace{0.3cm}
+  {\LARGE Optimización de cortes SprintWindow\par}
+  \vspace{0.2cm}
+  {\large Sistema web de \emph{nesting} 2D con algoritmo genético para láminas de PVC\par}
+  \vspace{0.3cm}
+  {\color{upvazul}\rule{\textwidth}{1.2pt}}\par
+  \vspace{0.3cm}
+  {\large\bfseries Séptimo cuatrimestre\par}
+  \vspace{0.4cm}
+
+  {\small QUE PRESENTAN\par}
+  \vspace{0.15cm}
+  \begin{tabular}{lc}
+    \toprule
+    \textbf{Alumno(a)} & \textbf{Matrícula} \\
+    \midrule
+    Jared de Jesús Olazarán López   & 2430022 \\
+    Georgina Reta Limas             & 2430043 \\
+    Dulce Yaretzi Martínez Pérez    & 2430038 \\
+    Melissa Jazmín Torres Martínez  & 2430017 \\
+    Hugo Guillermo De León Ruiz     & 2330419 \\
+    \bottomrule
+  \end{tabular}
+  \vspace{0.5cm}
+
+  {\small MAESTRO A CARGO DE LA MATERIA\par}
+  \vspace{0.1cm}
+  {\large\bfseries Dr. Said Polanco Martagón\par}
+
+  \vfill
+  \begin{flushright}
+    Ciudad Victoria, Tamaulipas\\2 de diciembre de 2026
+  \end{flushright}
+\end{titlepage}
+\restoregeometry
+
+\tableofcontents
+\newpage
+
+% =================================================================== INTRODUCCIÓN
+\section*{Presentación}
+\addcontentsline{toc}{section}{Presentación}
+
+Reporte central del proyecto de optimización de cortes para SprintWindow. Versión del
+2 de diciembre de 2026. Los detalles de cada tema siguen en los documentos del repositorio
+indicados en la tabla~\ref{tab:docs}.
+
+Convención de este reporte:
+\begin{itemize}
+  \item \esperado: valor calculado a mano o por un procedimiento independiente, antes de ejecutar el programa.
+  \item \medido: resultado de una ejecución real, con comando y fecha.
+  \item \pendiente: aún no existe; no se debe presentar como hecho.
+\end{itemize}
+
+\begin{nota}
+No se incluyen ejecuciones, mediciones físicas ni aprobaciones que no se hayan hecho.
+En particular, \textbf{no hay mediciones físicas con regla} del dibujo de la muestra y
+\textbf{no hay aprobación del profesor ni de SprintWindow}.
+\end{nota}
+
+\begin{table}[H]
+\centering\small
+\caption{Documentos relacionados (carpeta \code{doc/} del repositorio).}\label{tab:docs}
+\begin{tabularx}{\textwidth}{>{\ttfamily\small}l Y}
+\toprule
+\normalfont\bfseries Documento & \bfseries Contenido \\
+\midrule
+proyecto.pdf / proyecto.md & ERS v1.0 (fuente de RN, RF, RNF, algoritmo y KPI) \\
+GUIA\_ESTUDIO\_Y\_EXPOSICION.md & explicación sencilla y guion de cinco integrantes \\
+MODELO\_CUADERNO.md & dibujo de la muestra y desarrollo de sus cuentas \\
+MATRIZ\_TRAZABILIDAD.md & estado estricto de cada requisito \\
+FIDELIDAD\_MOTOR\_ERS.md & motor contra la ERS término a término \\
+CORRECCION\_RN06\_RETAZOS.md & corrección del 30 de noviembre (retazos del AG en guillotina) \\
+MANUAL\_USUARIO.md & uso del programa \\
+GUION\_DEMOSTRACION.md, PLAN\_CINCO\_INTEGRANTES.md & exposición y tareas \\
+CASO\_MAESTRO\_PROTOTIPO.md & caso maestro de la maqueta (anterior a la muestra del cuaderno) \\
+optimizacion\_cortes/doc/DECISIONES.md & interpretación del desarrollador de los puntos abiertos \\
+evidencia/correccion\_comparacion/ & mediciones y salida de pruebas \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% =================================================================== 1
+\section{Arquitectura y ubicación de los componentes}
+
+Aplicación web: backend en Python (Flask, SQLite) que también sirve la interfaz React ya compilada.
+
+\begin{table}[H]
+\centering\small
+\caption{Componentes del sistema.}
+\begin{tabularx}{\textwidth}{l >{\ttfamily\footnotesize\raggedright\arraybackslash}p{4.6cm} Y}
+\toprule
+\bfseries Capa & \normalfont\bfseries Archivo & \bfseries Responsabilidad \\
+\midrule
+API y servidor & optimizacion\_cortes/backend/app.py & rutas \code{/api}, transacciones, huella de entradas, confirmación, opción \code{--demo} \\
+Persistencia & backend/cortes/db.py & esquema SQLite, parámetros por defecto, revisión y huella SHA-256 \\
+Orquestación & backend/cortes/optimizer.py & particiona por material, corre AG y baseline, reclasifica retazos, métricas, adherencia, comparación \\
+Acomodo AG & backend/cortes/ga.py & algoritmo genético (población, torneo, elitismo, OX/PMX, mutaciones, parada) \\
+Decodificadores & backend/cortes/packing.py & geometría, kerf y refilado; guillotina recursiva y MaxRects \emph{bottom-left} \\
+Acomodo baseline & backend/cortes/baseline.py & acomodo por franjas, escrito aparte del decodificador del AG \\
+\textbf{Retazos (común)} & backend/cortes/retazos.py & RN-06 a partir de la geometría final; la usan el AG y el baseline \\
+Validación & backend/cortes/validate.py & solapes, kerf, área útil, mínimos de retazo, veta, guillotina, conteo de piezas \\
+\textbf{Muestra del cuaderno} & backend/cortes/muestra.py & datos de la muestra y carga en la base de demostración separada \\
+Planos & backend/cortes/render.py & PNG 300 DPI, plantilla 1:1 y ZIP \\
+Despiece e importación & backend/cortes/despiece.py, importer.py, validacion.py & fórmulas seguras, .csv/.xlsx, validación de números \\
+Interfaz & frontend/src/*.jsx $\rightarrow$ frontend/dist/ & pantallas; \code{Planeacion.jsx} tiene el botón \textbf{Cargar muestra del cuaderno} \\
+Pruebas & backend/tests/ & pytest (incluye \code{test\_retazos\_comunes.py} y \code{test\_muestra\_cuaderno.py}) \\
+Mediciones & backend/scripts/ & \code{medir\_comparacion\_justa.py}, rendimiento, políticas, referencia exacta \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Flujo de una corrida (\code{POST /api/corridas}):
+\begin{enumerate}
+  \item Se toma una foto de parámetros, lotes y órdenes, con revisión y huella.
+  \item \code{optimizer.optimize} separa por material (color, textura, espesor).
+  \item Por material: el AG busca un acomodo; el plan final se \textbf{reclasifica} con \code{retazos.classify\_offcuts}; se valida.
+  \item Con las mismas piezas y hojas se corre el baseline por franjas; sus hojas se clasifican con \textbf{la misma} función y se validan.
+  \item Se arma la secuencia global de hojas, las métricas y la comparación.
+  \item Antes de guardar se verifica que las entradas no cambiaron.
+\end{enumerate}
+
+% =================================================================== 2
+\section{Algoritmo genético (descripción fiel al código)}
+
+Archivo \code{backend/cortes/ga.py}.
+
+\begin{table}[H]
+\centering\small
+\caption{Elementos del algoritmo genético.}
+\begin{tabularx}{\textwidth}{>{\bfseries}l Y}
+\toprule
+Elemento & \bfseries Implementación \\
+\midrule
+Cromosoma & tupla de genes (índice de pieza, girar); permutación de todas las piezas del material \\
+Decodificador & guillotina: \emph{Best Area Fit} y corte que deja el sobrante mayor; libre: MaxRects \emph{bottom-left}. Abre primero retazos (del menor al mayor) y luego hojas según la política (\code{mayor\_area}, \code{menor\_area} o \code{ambas}, que decodifica con las dos y conserva la de menor aptitud) \\
+Población inicial & 5 órdenes heurísticos (cola, área, lado mayor, alto, ancho), con y sin girar al lado largo; el resto al azar \\
+Selección & torneo determinístico $k = 3$ \\
+Elitismo & $\lceil 5\,\%$ de la población$\rceil$ pasa intacto \\
+Cruce & OX o PMX (parámetro), probabilidad 0.9; la marca de giro viaja con su pieza \\
+Mutación & probabilidad 0.3; una de: intercambio, inversión de tramo o cambio de giro (sólo si hay hojas sin veta) \\
+Parada & $G_{\max}$, $X$ generaciones sin mejora o $T_{\max}$; además un plazo global de la corrida repartido entre materiales \\
+Retazos durante la búsqueda & lectura directa de los rectángulos libres del árbol de cortes (rápida). El plan \textbf{final} se reclasifica con la función común (sección~\ref{sec:retazos}) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+No garantiza el óptimo global. En 10 casos pequeños con la política ``ambas'' alcanzó el mínimo
+de material de una enumeración exacta independiente (\code{FIDELIDAD\_MOTOR\_ERS.md} §2)
+\medido{} el 30 de noviembre.
+
+% =================================================================== 3
+\section{Baseline por franjas}
+
+Archivo \code{backend/cortes/baseline.py}. Recorre las piezas en el orden de la cola; las coloca
+de izquierda a derecha en franjas horizontales cuya altura es la de su primera pieza; gira sólo si
+no cabe y la hoja no tiene veta; usa primero el retazo más pequeño que sirva y luego las hojas en
+orden de registro. Todo patrón por franjas es guillotina.
+
+Es \textbf{didáctico}: no es el histórico de corte manual de SprintWindow, que no existe en el
+repositorio. Se identifica así en la interfaz (``Baseline didáctico por franjas \dots\ No es el
+histórico real de corte manual'').
+
+Independencia: el baseline no usa los decodificadores del AG. Sólo comparte lo posterior al
+acomodo: la clasificación de sobrantes (\code{retazos.classify\_offcuts}) y la validación
+(\code{validate.check\_layout}).
+
+% =================================================================== 4
+\section{Función de aptitud y diferencias con la ecuación del PDF}
+
+ERS, sección 4.2:
+\begin{equation}
+\min F(x) = w_1 \sum_j \frac{A_{\text{merma},j}}{A_{\text{hoja},j}}
+          + w_2 \sum_i P_i \,\Delta T_i
+          - w_3 \sum_k A_{\text{retazo},k}
+\end{equation}
+
+Implementación por defecto (modo \code{normalizada}):
+\begin{equation}
+\begin{aligned}
+F ={} & w_1 \sum_j \frac{A_{\text{merma},j}}{A_{\text{hoja},j}}
+      + w_2 \,\frac{\sum_i P_i \,\Delta T_i}{\sum_i P_i}
+      - w_3 \,\frac{\sum_k A_{\text{retazo},k}}{\sum_j A_{\text{hoja},j}} \\
+      & + w_4 \left( \frac{\sum_j A_{\text{hoja},j}}{\sum A_{\text{piezas}}} - 1 \right)
+      + 1000 \cdot \frac{\text{área sin colocar}}{\text{área requerida}}
+      \quad \text{[si \code{penalizar\_faltantes}]}
+\end{aligned}
+\end{equation}
+
+\begin{table}[H]
+\centering\small
+\caption{Diferencias con la fórmula de la ERS. (V) = desviación por validar con SprintWindow.}
+\begin{tabularx}{\textwidth}{Y Y >{\raggedright\arraybackslash}p{3.4cm}}
+\toprule
+\bfseries Diferencia & \bfseries Motivo & \bfseries Estado \\
+\midrule
+Término de cola dividido entre $\sum P_i$ & que no crezca con el número de órdenes & desviación por validar (V) \\
+Retazos como fracción del área de hojas & en mm² el término valdría millones y anularía a los demás & desviación por validar (V) \\
+Término $w_4$ agregado & sin él, el AG abría más hojas para ganar el premio de retazos & agregado, por validar (V) \\
+Penalización por piezas sin colocar & la fórmula literal no distingue colocar o no colocar si falta inventario & agregado, por validar (V) \\
+$\Delta T_i$ dentro del AG se mide por material y se escala & el AG resuelve un material a la vez & aproximación; la métrica reportada usa la secuencia global \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Existe el modo \code{ers} con la fórmula literal (retazos en m², sin $w_4$). Poner $w_4 = 0$ no
+basta para recuperarla. Detalle: \code{FIDELIDAD\_MOTOR\_ERS.md} §3. La muestra usa el modo
+\code{normalizada} con $w_1 = 1$, $w_2 = 0.5$, $w_3 = 0.3$, $w_4 = 1$.
+
+% =================================================================== 5
+\section{Defecto de clasificación de retazos y su corrección (1 de diciembre de 2026)}\label{sec:retazos}
+
+\subsection{Defecto}
+
+El plan del AG y el baseline clasificaban sus sobrantes con reglas distintas:
+\begin{itemize}
+  \item AG: lectura del árbol de cortes más una consolidación de huecos repartidos (corrección del 30 de noviembre).
+  \item Baseline: regla propia por franjas: el hueco encima de cada pieza dentro de su franja, el resto a la derecha de cada franja y la banda superior, \textbf{cada uno por separado}.
+\end{itemize}
+
+Un mismo hueco cortable podía ser retazo en un plan y merma en el otro, lo que
+\textbf{exageraba la reducción de merma} mostrada en la comparación.
+
+Caso conocido: hoja $1000 \times 800$ mm; piezas $200 \times 500$, $200 \times 200$ y
+$200 \times 200$; kerf 3 mm; refilado 10 mm con separación adicional; retazo mínimo
+$300 \times 150$ mm. El baseline coloca las piezas en (13, 13), (216, 13) y (419, 13). Encima de
+las dos piezas de $200 \times 200$ queda un hueco de $\mathbf{403 \times 297 = 119\,691}$ \textbf{mm²},
+cortable de borde a borde. La regla anterior lo partía en dos huecos de $200 \times 297$ (ninguno
+llega a 300 mm de lado largo) y lo dejaba como merma.
+
+\subsection{Corrección}
+
+Nuevo módulo \code{backend/cortes/retazos.py} con una única función
+\code{classify\_offcuts(hoja, parámetros)}:
+\begin{itemize}
+  \item Sólo lee la hoja y la posición y medida de cada pieza colocada. No sabe qué método produjo el acomodo y \textbf{no mueve piezas}.
+  \item Usa los mismos parámetros para los dos planes: kerf, refilado, separación del refilado, mínimos $L_{\min} \times A_{\min}$ y modo de corte.
+  \item En guillotina:
+  \begin{enumerate}
+    \item busca, con programación dinámica sobre cortes de borde a borde en los bordes de las piezas, la descomposición que maximiza el área de regiones vacías que califican;
+    \item intenta además una búsqueda voraz de rectángulos vacíos maximales (y sus partes recortadas en líneas de corte), aceptando cada uno sólo si el patrón completo (piezas + retazos) sigue siendo cortable de borde a borde (\code{validate.is\_guillotine});
+    \item conserva la opción con mayor área recuperable (empate: menos retazos).
+  \end{enumerate}
+  \item En anidamiento libre: voraz sobre rectángulos vacíos maximales.
+  \item Es determinista.
+\end{itemize}
+
+Uso: \code{optimizer.optimize} reclasifica el plan final del AG con ella (y comprueba que las
+piezas no cambiaron); \code{baseline.shelf\_pack} clasifica sus hojas con ella; las áreas por hoja
+salen de una sola función \code{optimizer.layout\_areas} para los dos planes. Durante la búsqueda
+el AG sigue usando la lectura rápida del árbol: RN-06 es una regla de clasificación y la búsqueda
+no cambia.
+
+Comparación parcial: antes se exigía que AG y baseline dejaran sin colocar el \textbf{mismo número}
+de piezas. Ahora \code{compare\_baseline} recibe los identificadores (material, pieza) de las piezas
+sin colocar de cada plan y exige que sean \textbf{las mismas}. Si no lo son, la comparación es
+``No comparable'' con el motivo. También se reportan la diferencia de aprovechamiento y el material
+que el AG deja de usar, porque la merma sola puede engañar (sección~\ref{sec:formulas}).
+
+\subsection{Evidencia de regresión \medido{} (1 de diciembre de 2026)}
+
+\begin{table}[H]
+\centering\small
+\caption{Pruebas de \code{backend/tests/test\_retazos\_comunes.py}.}
+\begin{tabularx}{\textwidth}{>{\ttfamily\footnotesize\raggedright\arraybackslash}p{6.2cm} Y}
+\toprule
+\normalfont\bfseries Prueba & \bfseries Qué comprueba \\
+\midrule
+test\_known\_case\_baseline\_now\_recovers\_the\_cuttable\_gap & caso conocido: las piezas no se mueven; el retazo (216, 216) $403 \times 297$ aparece; no queda hueco cortable sin marcar; merma $\le 173\,546 - 119\,691$ mm² \\
+test\_same\_layout\_gives\_same\_areas\_regardless\_of\_method & el acomodo del baseline y el del decodificador del AG, reconstruidos sin retazos y reclasificados, dan exactamente los mismos retazos, áreas y porcentajes que en su método de origen \\
+test\_method\_independence\_on\_random\_instances (10 variantes) & lo mismo en instancias aleatorias de 50 piezas, guillotina y libre, con validación geométrica completa \\
+test\_end\_to\_end\_identical\_layout\_gives\_zero\_difference & con \code{optimize()}: cuando los dos métodos sólo pueden producir el mismo acomodo, las áreas y porcentajes son idénticos y la diferencia es 0 \\
+test\_partial\_comparison\_requires\_the\_same\_pieces & mismo número de piezas sin colocar pero distintas $\rightarrow$ no comparable \\
+test\_end\_to\_end\_partial\_plan\_compares\_identities & plan parcial real: la misma pieza queda sin colocar en ambos $\rightarrow$ comparable \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+{\sloppy Además, las pruebas anteriores de RN-06 (\code{test\_guillotine\_consolidates\_split\_offcut},
+\code{test\_consolidated\_offcuts\_valid\_and\_never\_smaller},
+\code{test\_final\_plan\_marks\_split\_offcut}) y el caso maestro congelado
+(\code{test\_caso\_maestro.py}, firma idéntica con la semilla del caso y con otras cuatro) siguen
+pasando; en ellas la clasificación común nunca recupera menos área que la lectura directa del árbol
+de cortes del AG. Prueba adicional fuera de la suite: 710 hojas de 60 instancias aleatorias,
+ninguna con menos área de retazos que la lectura directa y todas válidas.\par}
+
+\subsection{Efecto medido en la comparación \medido}
+
+Comando: \code{python scripts/medir\_comparacion\_justa.py} (desde \code{optimizacion\_cortes/backend}).
+Salida completa: \code{evidencia/correccion\_comparacion/medicion.md}. Sobre las \textbf{mismas
+hojas del baseline} se calcula la merma con la regla anterior y con la común:
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{Merma del baseline con la regla anterior y con la clasificación común.}
+\begin{tabularx}{\textwidth}{Y >{\raggedleft\arraybackslash}p{2.1cm} >{\raggedleft\arraybackslash}p{2.1cm} >{\raggedleft\arraybackslash}p{1.4cm} >{\raggedleft\arraybackslash}p{2.1cm} >{\raggedleft\arraybackslash}p{2.1cm}}
+\toprule
+\bfseries Caso & \bfseries Merma baseline antes & \bfseries Merma baseline ahora & \bfseries Merma AG & \bfseries Ventaja AG antes & \bfseries Ventaja AG ahora \\
+\midrule
+Caso conocido (sólo baseline) & 173\,546 mm² (21.69\,\%) & 53\,573 mm² (6.70\,\%) & --- & --- & --- \\
+Caso maestro C-0001 & 31.1979\,\% & 29.8490\,\% & 29.8490\,\% & 1.35 pp (4.32\,\% relativo) & 0 pp (empate) \\
+Datos industriales \code{seed.py}, semilla 42 & 10.1354\,\% & 5.4697\,\% & 5.4512\,\% & 4.68 pp (46.22\,\% relativo) & 0.02 pp (0.34\,\% relativo) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+En el caso industrial el AG usó 7 hojas y el baseline 13. La ventaja real del AG está en el
+material (menos hojas, mayor aprovechamiento), no en la merma neta. Con la regla anterior, la
+comparación atribuía esa ventaja a la merma.
+
+Los números del caso industrial dependen del tiempo límite (25 s) y del equipo. Los del caso
+conocido y del caso maestro son deterministas.
+
+Nota sobre documentos anteriores: \code{CORRECCION\_RN06\_RETAZOS.md} y la evidencia congelada
+\code{evidencia/caso\_maestro/C-0001.json} se generaron con la versión anterior; sus valores de
+baseline (por ejemplo, merma del baseline 31.20\,\% en C-0001) ya no corresponden al programa
+actual. Se conservan como registro histórico. La firma del caso maestro (piezas, retazos y métricas
+del AG) no cambió.
+
+% =================================================================== 6
+\section{Fórmulas de áreas y comparación justa}\label{sec:formulas}
+
+Por hoja $j$ (áreas en mm², sin redondear):
+\begin{align*}
+A_{\text{material},j} &= W_j \times H_j \\
+A_{\text{piezas},j}   &= \textstyle\sum \text{ancho} \times \text{alto de sus piezas} \\
+A_{\text{retazos},j}  &= \textstyle\sum \text{ancho} \times \text{alto de sus retazos (\code{classify\_offcuts})} \\
+A_{\text{merma},j}    &= A_{\text{material},j} - A_{\text{piezas},j} - A_{\text{retazos},j}
+\end{align*}
+
+Globales: sumas sobre las hojas. Porcentajes sobre $A_{\text{material}}$: aprovechamiento, retazos
+y merma suman 100\,\%. Sin hojas, los porcentajes son N/A. La merma ya incluye refilado, kerf y
+sobrantes menores que el mínimo; no se suman aparte.
+
+Comparación (\code{optimizer.compare\_baseline}), sólo si ambos planes tienen hojas y dejan sin
+colocar \textbf{las mismas piezas}:
+\begin{align*}
+\text{diferencia (pp)} &= \text{merma}_{\text{base}} - \text{merma}_{\text{AG}} \\
+\text{reducción relativa (\%)} &= 100 \cdot \frac{\text{merma}_{\text{base}} - \text{merma}_{\text{AG}}}{\text{merma}_{\text{base}}}
+  \qquad (\text{N/A si } \text{merma}_{\text{base}} = 0) \\
+\text{diferencia de aprovechamiento (pp)} &= \text{aprov}_{\text{AG}} - \text{aprov}_{\text{base}} \\
+\text{material ahorrado (mm²)} &= A_{\text{material,base}} - A_{\text{material,AG}}
+\end{align*}
+
+Condiciones de justicia: mismas entradas, mismas reglas (RN-01 a RN-06), misma clasificación de
+sobrantes, mismas piezas colocadas. El AG no se fuerza a ganar; pueden empatar.
+
+Presentación de los números (cambio del 2 de diciembre de 2026): en la interfaz y en el plano PNG
+las áreas se muestran en cm² con 4 decimales y los porcentajes de aprovechamiento, retazos y merma
+con 4 decimales. Los cálculos internos siguen en mm² sin redondear; el botón
+\textbf{Ver valores exactos} muestra esos valores.
+
+% =================================================================== 7
+\section{Muestra del cuaderno}
+
+\subsection{Datos (todos en mm) --- cargados por \code{backend/cortes/muestra.py}}
+
+\begin{table}[H]
+\centering\small
+\caption{Datos de la muestra.}
+\begin{tabularx}{\textwidth}{>{\bfseries}l Y}
+\toprule
+Grupo & \bfseries Valores \\
+\midrule
+Inventario & \code{MUESTRA-CUADERNO}: 1 hoja $240 \times 160$, Blanco / Liso / 1 mm, sin veta direccional \\
+Pedidos & \code{MUESTRA-01}: 2 piezas $110 \times 70$; \code{MUESTRA-02}: 1 pieza $150 \times 60$. Tipo Manual, mismo material, prioridad Normal, MUESTRA-01 primero; veta canónica ``ancho'' \\
+Proceso & kerf 2; refilado 5; separación adicional; retazo mínimo $60 \times 40$; guillotina; selección de hoja ``ambas'' \\
+Aptitud & normalizada; $w_1 = 1$, $w_2 = 0.5$, $w_3 = 0.3$, $w_4 = 1$; ventana 2 \\
+AG & semilla 7; población 30; generaciones 60; estancamiento 25; tiempo 10 s \\
+No fijados por el equipo & se dejan en su valor por defecto explícitamente: peso urgente 3, cruce OX, prob. cruce 0.9, prob. mutación 0.3, penalizar faltantes sí \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Cálculo independiente del acomodo manual \esperado}
+
+La figura~\ref{fig:cuaderno} es la prueba hecha a mano por el equipo en una hoja de cuaderno, con
+las mismas medidas en centímetros ($\times 10$ = mm): P1 (0.7, 0.7) $11 \times 7$; P2 (11.9, 0.7)
+$11 \times 7$; P3 (0.7, 7.9) $15 \times 6$; R1 (15.9, 7.9) $7.4 \times 7.4$; refilado 0.5 cm,
+corte 0.2 cm y retazo mínimo $6 \times 4$ cm.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figuras/prueba_cuaderno.jpeg}
+\caption{Prueba a mano de la muestra (hoja de $24 \times 16$ cm): piezas P1, P2 y P3 en rosa,
+retazo recuperable R1 en amarillo y merma en gris. A la derecha, la comprobación de áreas y
+porcentajes.}\label{fig:cuaderno}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\caption{Áreas y porcentajes del acomodo manual.}
+\begin{tabular}{l r r r}
+\toprule
+ & \bfseries cm² & \bfseries mm² & \bfseries \% \\
+\midrule
+Hoja      & 384    & 38\,400 & 100 \\
+Piezas    & 244    & 24\,400 & 63.5416667 \\
+Retazo R1 & 54.76  & 5\,476  & 14.2604167 \\
+Merma     & 85.24  & 8\,524  & 22.1979167 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Desglose de la merma (no se suma aparte): banda de refilado 39 cm² + separación de 0.2 cm junto al
+refilado 15.04 cm² + kerf entre piezas y tiras menores que $6 \times 4$ cm 31.20 cm² = 85.24 cm².
+Desarrollo completo: \code{MODELO\_CUADERNO.md} §4.
+
+Comprobación automática del cálculo a mano \medido: \code{test\_manual\_layout\_reference\_values}
+construye ese acomodo en mm, lo valida (kerf, refilado, área útil, guillotina) y obtiene
+38\,400 / 24\,400 / 5\,476 / 8\,524 mm² y los tres porcentajes; además la clasificación común
+asigna exactamente R1 = (159, 79) $74 \times 74$ mm a ese acomodo.
+
+Estos valores son la referencia de \textbf{ese acomodo manual}. No son una medición física ni el
+óptimo global de merma.
+
+\subsection{Resultado del programa con la muestra \medido{} (2 de diciembre de 2026)}
+
+Ejecución real con \code{python app.py --demo}, en la base separada \code{demo\_cuaderno.db}:
+botón \textbf{Cargar muestra del cuaderno} (figura~\ref{fig:carga}) y después \textbf{Optimizar}.
+Corrida C-0001.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figuras/01_muestra_cargada.png}
+\caption{Pantalla de Planeación después de pulsar \textbf{Cargar muestra del cuaderno}: base de
+demostración activa, mensaje ``Muestra cargada. Pulsa Optimizar'' y la cola con MUESTRA-01 y
+MUESTRA-02. Todavía no hay simulación.}\label{fig:carga}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figuras/03_metricas.png}
+\caption{Corrida C-0001: métricas proyectadas después de pulsar \textbf{Optimizar}.}\label{fig:metricas}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figuras/plano_H001.png}
+\caption{Plano de corte generado por el programa (hoja H001, PNG a 300 DPI). Es el mismo acomodo
+de la prueba a mano: P1 y P2 abajo, P3 arriba a la izquierda y el retazo de $74 \times 74$ mm
+arriba a la derecha.}\label{fig:plano}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figuras/04_cuentas.png}
+\caption{Cuentas verificables de la corrida (áreas en cm² y porcentajes con 4 decimales). La
+columna Comprobación confirma que $A_{\text{material}} = A_{\text{piezas}} + A_{\text{retazos}} + A_{\text{merma}}$.}\label{fig:cuentas}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figuras/05_baseline.png}
+\caption{Comparación con el baseline por franjas en la misma corrida.}\label{fig:baseline}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\caption{Resultado del programa frente al cálculo a mano.}
+\begin{tabularx}{\textwidth}{l Y >{\centering\arraybackslash}p{2.4cm}}
+\toprule
+\bfseries Concepto & \bfseries Valor en pantalla & \bfseries Coincide con 7.2 \\
+\midrule
+Hojas & 1 (MUESTRA-CUADERNO, H001) & sí \\
+A piezas / A retazos / A merma & 24\,400 / 5\,476 / 8\,524 mm² (244 / 54.76 / 85.24 cm²) & sí \\
+Aprovechamiento / retazos / merma & 63.5417\,\% / 14.2604\,\% / 22.1979\,\% & sí \\
+Posiciones (mm) & P1 (7, 7), P2 (119, 7), P3 (7, 79), retazo (159, 79) $74 \times 74$ & sí \\
+Baseline & merma 22.1979\,\%, 1 hoja; comparable; diferencia 0 pp (empate) & --- \\
+Generaciones y criterio de parada & 25 generaciones, estancamiento, 0.03 s de cómputo & --- \\
+Órdenes y adherencia & 2/2 cubiertas, 3/3 piezas, adherencia a la cola 100\,\% & --- \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+El programa llegó por su cuenta al mismo acomodo que la prueba a mano, con los mismos valores de
+área y porcentaje. En esta muestra el baseline por franjas produce el mismo acomodo, así que la
+comparación da empate: con sólo tres piezas no hay margen para que el AG gane.
+
+\subsection{Mediciones físicas \pendiente}
+
+Existe la fotografía de la prueba a mano (figura~\ref{fig:cuaderno}), pero todavía no se han
+medido con regla las piezas del dibujo. La tabla para llenar está en \code{MODELO\_CUADERNO.md} §5.
+
+% =================================================================== 8
+\section{Matriz de requisitos (resumen) y limitaciones reales}
+
+Matriz completa con evidencias: \code{MATRIZ\_TRAZABILIDAD.md}.
+
+\begin{table}[H]
+\centering\small
+\caption{Estado resumido de los requisitos.}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{4.6cm} Y}
+\toprule
+\bfseries Grupo & \bfseries Estado resumido \\
+\midrule
+RN-01, RN-02, RN-03, RN-05 & cumplen con evidencia (pruebas automáticas) \\
+RN-04 & parcial: mecanismo implementado; KPI 3 depende de calibrar $w_2$ \\
+RN-06 & cumple con evidencia; corregido el 30 de noviembre (AG) y el 1 de diciembre (criterio común con el baseline) \\
+RF-01 a RF-05, RF-07, RF-09 a RF-11 & cumplen con evidencia \\
+RF-06 & parcial: fórmulas de despiece de ejemplo \\
+RF-08, RF-12 & cumplen con evidencia limitada (heurística sin óptimo garantizado; legibilidad con operarios pendiente) \\
+RNF-01 a RNF-04 & cumplen con evidencia limitada o completa según el caso (medidos en un solo equipo) \\
+KPI 1 (12--18\,\% frente al histórico) & \textbf{pendiente}: falta el histórico real y el piloto \\
+KPI 2, 3, 4 & pendientes de demostrar en operación \\
+Piloto industrial de 2 semanas & \textbf{pendiente}; no se puede hacer en la clase \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Limitaciones reales:
+\begin{itemize}
+  \item El AG es una heurística: no garantiza el óptimo global.
+  \item La aptitud por defecto no es la fórmula literal de la ERS (sección 4).
+  \item El baseline es didáctico; no es el método manual real de SprintWindow.
+  \item La clasificación de retazos no es un óptimo demostrado: la programación dinámica sólo considera cortes en los bordes de las piezas y se complementa con una búsqueda voraz; si la descomposición supera 40\,000 regiones, sólo se usa la búsqueda voraz. Es la misma para los dos planes, que es lo que exige una comparación justa.
+  \item La comparación AG vs.\ baseline de cada corrida \textbf{no demuestra} el KPI 1. \textbf{La demostración escolar no sustituye el piloto industrial de dos semanas ni demuestra por sí sola la reducción de 12--18\,\% frente al histórico.}
+  \item Tiempos medidos en un solo equipo (i5-13420H).
+  \item Fórmulas de despiece de ejemplo; PIN de administrador básico; SQLite con una optimización a la vez.
+\end{itemize}
+
+% =================================================================== 9
+\section{Procedimiento reproducible para cargar y presentar la muestra}
+
+\begin{enumerate}
+  \item Desde la raíz del repositorio:
+\begin{lstlisting}[language=bash]
+cd optimizacion_cortes/backend
+source .venv/bin/activate              # Windows: .venv\Scripts\Activate.ps1
+pip install -r requirements.txt        # sólo la primera vez
+python app.py --demo
+\end{lstlisting}
+  \code{--demo} usa \code{backend/data/demo\_cuaderno.db} (se crea sola). La base real
+  \code{data/cortes.db} no se abre. El caso maestro (\code{data/demo.db}) tampoco se toca.
+  \item Abrir \url{http://localhost:5000} $\rightarrow$ \textbf{Planeación} $\rightarrow$ tarjeta
+  \textbf{Demostración} $\rightarrow$ \textbf{Cargar muestra del cuaderno}. Mensaje: ``Muestra
+  cargada. Pulsa Optimizar''.
+  \begin{itemize}
+    \item Carga sólo inventario, pedidos y parámetros; no crea corridas, no llama al optimizador, no confirma ni descuenta inventario.
+    \item Repetirla deja la base de demostración otra vez en el estado inicial (sin corridas, inventario completo, mismos registros; la próxima corrida vuelve a ser C-0001).
+    \item En cualquier base que no se llame \code{demo\_cuaderno*.db} responde 403 y no escribe nada; el botón aparece deshabilitado con la explicación.
+  \end{itemize}
+  \item Pulsar \textbf{Optimizar} manualmente durante la exposición. Revisar \textbf{Cuentas verificables $\rightarrow$ Ver valores exactos}, el plano y la comparación con el baseline.
+  \item Pasos detallados y reparto entre integrantes: \code{GUIA\_ESTUDIO\_Y\_EXPOSICION.md} §10--11.
+\end{enumerate}
+
+API equivalente (para pruebas): \code{POST /api/demo/muestra-cuaderno}; \code{GET /api/estado}
+informa \code{base} y \code{demo\_cuaderno}.
+
+% =================================================================== 10
+\section{Verificación realizada}
+
+Entorno: Linux, Python 3.12.3 (\code{.venv}), i5-13420H; Node.js 22.19.0 para compilar la interfaz.
+
+\begin{table}[H]
+\centering\small
+\caption{Verificaciones \medido.}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{5.2cm} Y}
+\toprule
+\bfseries Verificación & \bfseries Resultado \\
+\midrule
+\code{python -m pytest} (todas, incluidas las lentas), 2 de diciembre de 2026 & \textbf{129 passed in 65.80 s} (después del cambio a cm² y 4 decimales) \\
+\code{python -m pytest -v}, 1 de diciembre de 2026 & 129 passed in 68.09 s (\code{evidencia/correccion\_comparacion/pytest\_completo.txt}); antes de esa revisión eran 105 \\
+Escenarios b) a i) (\code{demo/escenarios/ejecutar\_escenarios.py}) & 32 de 32 comprobaciones correctas \\
+Caso maestro contra lo congelado (\code{preparar\_demo.py --verificar}) & C-0001 y C-0002 IGUAL \\
+Muestra del cuaderno en la interfaz (2 de diciembre) & carga + Optimizar: mismo acomodo y mismas áreas que la prueba a mano (sección 7.3) \\
+Carga de la muestra sin corridas ni optimizador & \code{test\_sample\_loads\_only\_inputs\_and\_never\_optimizes} (el optimizador se reemplaza por uno que falla si se llama; 0 corridas; inventario sin descontar) \\
+Base real intacta & SHA-256 igual antes y después; \code{test\_refuses\_any\_base\_that\_is\_not\_the\_separate\_demo} (cortes.db, demo.db y otras: 403 y archivo idéntico) \\
+Sin duplicados & \code{test\_repeating\_the\_load\_does\_not\_duplicate} (3 cargas $\rightarrow$ 1 lote, 2 órdenes, 2 renglones de piezas, 0 corridas) \\
+Restaurar después de un ensayo & \code{test\_reload\_after\_a\_rehearsal\_restores\_the\_initial\_state} \\
+Arranque real & \code{python app.py --demo}: \code{/api/estado} marca la base de demostración; \code{--demo --db otra.db} se rechaza \\
+Interfaz & \code{npm run build} recompiló \code{frontend/dist} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\textwidth]{figuras/02_resultado_completo.png}
+\caption{Pantalla completa de Planeación con la corrida C-0001 de la muestra: métricas, plano,
+cuentas verificables, comparación con el baseline y detalle por material y por orden.}\label{fig:completa}
+\end{figure}
+
+% =================================================================== 11
+\section{Pendientes}
+
+\begin{table}[H]
+\centering\small
+\caption{Pendientes del proyecto.}
+\begin{tabularx}{\textwidth}{Y >{\raggedright\arraybackslash}p{3.4cm} >{\raggedright\arraybackslash}p{2.6cm}}
+\toprule
+\bfseries Pendiente & \bfseries Responsable sugerido & \bfseries Tipo \\
+\midrule
+Medir con regla el dibujo de la muestra y llenar las mediciones & equipo (por asignar) & evidencia física \\
+Ensayar el guion de cinco integrantes & todos & exposición \\
+Subir los cambios al repositorio & Jared de Jesús Olazarán López & repositorio \\
+Histórico real de merma, piloto de 2 semanas y aprobación de operarios & SprintWindow & KPI 1--4 \\
+Validar con Ingeniería: aptitud normalizada, $w_4$, separación del refilado, fórmulas de despiece & SprintWindow & decisiones (V) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\end{document}

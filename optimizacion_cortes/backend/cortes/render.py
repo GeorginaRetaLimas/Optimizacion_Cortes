@@ -339,12 +339,12 @@ def render_sheet(run_label: str, sheet: dict, total: int, styles: dict) -> bytes
     y0 = H_PX - FOOT
     d.rectangle([0, y0, W_PX, H_PX], fill="#f1f3f5")
     d.line([(0, y0), (W_PX, y0)], fill="#adb5bd", width=3)
-    stats = (f"Aprovechamiento: {sheet['aprovechamiento']:.1f} %     Merma: {sheet['merma']:.1f} %     "
-             f"Retazos recuperables: {sheet['pct_retazos']:.1f} %     Total de piezas: {len(sheet['piezas'])}")
+    stats = (f"Aprovechamiento: {sheet['aprovechamiento']:.4f} %     Merma: {sheet['merma']:.4f} %     "
+             f"Retazos recuperables: {sheet['pct_retazos']:.4f} %     Total de piezas: {len(sheet['piezas'])}")
     d.text((M, y0 + 18), stats, fill="black", font=font(48, True))
-    m2 = lambda v: f"{v / 1e6:.4f}"  # noqa: E731
-    areas = (f"Áreas (m²): hoja {m2(sheet['area'])} = piezas {m2(sheet['area_piezas'])} + retazos "
-             f"{m2(sheet['area_retazos'])} + merma {m2(sheet['area_merma'])}     ·     Escala del dibujo ≈ 1:"
+    cm2 = lambda v: f"{v / 100:.4f}"  # noqa: E731  (1 cm² = 100 mm²)
+    areas = (f"Áreas (cm²): hoja {cm2(sheet['area'])} = piezas {cm2(sheet['area_piezas'])} + retazos "
+             f"{cm2(sheet['area_retazos'])} + merma {cm2(sheet['area_merma'])}     ·     Escala del dibujo ≈ 1:"
              f"{print_scale(s):.1f} al imprimir en carta al 100 % (no es plantilla 1:1)")
     d.text((M, y0 + 92), areas, fill="black", font=font(32))
     ly = y0 + 170
